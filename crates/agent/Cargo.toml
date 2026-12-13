@@ -9,6 +9,19 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+async-trait = "0.1"
+aws-config = { version = "1.14", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio", "credentials-process", "sso"] }
+aws-types = "1.8"
+futures = "0.3.34"
+serde.workspace = true
+serde_json.workspace = true
+strands = "=0.1.0"
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter", "fmt", "ansi"] }
 
 [lints]
 workspace = true
