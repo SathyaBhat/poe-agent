@@ -1,0 +1,418 @@
+[
+  {
+    "source": "post 683, section 8, line 4",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Player Changes"
+    ],
+    "parents": [],
+    "text": "Poison now has a base duration of 4 seconds (previously 2).",
+    "entities": [
+      "Poison"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 8, line 11",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Player Changes"
+    ],
+    "parents": [],
+    "text": "The Arcane Surge Buff now lasts for 8 seconds (previously 4).",
+    "entities": [
+      "Arcane Surge"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 8, line 12",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Player Changes"
+    ],
+    "parents": [],
+    "text": "The Volatility buff is no longer obtainable. All sources of it have been removed, and support gems relating to it will be deleted upon logging in.",
+    "entities": [
+      "Volatility"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 7, line 77",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Unique Items"
+    ],
+    "parents": [
+      "Reworked Unique item: Apron of Emiran."
+    ],
+    "text": "Now grants 100-150% Increased Evasion and Energy Shield (previously 30-50%), existing items can be buffed with a Divine Orb.",
+    "entities": [
+      "Apron of Emiran"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 7, line 300",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Unique Items"
+    ],
+    "parents": [
+      "Rebalanced Unique item: Fairgraves' Curse"
+    ],
+    "text": "Now has 75-100% increased Ignite Magnitude (previously 10-20%).",
+    "entities": [
+      "Fairgraves' Curse"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 7, line 260",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Unique Items"
+    ],
+    "parents": [],
+    "text": "Rebalanced Unique Item: Atziri's Rule.",
+    "entities": [
+      "Atziri's Rule"
+    ],
+    "direction": "unclear"
+  },
+  {
+    "source": "post 683, section 10, line 1",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Ascendancy Changes",
+      "Warbringer"
+    ],
+    "parents": [],
+    "text": "The Wooden Wall Ascendancy Passive Skill now causes 30% of Damage from Hits to be taken from your nearest Totem's Life before you (previously 20%).",
+    "entities": [
+      "Wooden Wall"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 16, line 7",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Ascendancy Changes",
+      "Gemling Legionnaire"
+    ],
+    "parents": [
+      "The additional Quality effects granted by the Advanced Thaumaturgy Ascendancy Passive Skill have been updated for the following skills (values listed at 20 quality):"
+    ],
+    "text": "Bone Cage: Now has 20% more Area of Effect (previously 40% more magnitude of Bleeding inflicted).",
+    "entities": [
+      "Bone Cage"
+    ],
+    "direction": "mixed"
+  },
+  {
+    "source": "post 683, section 18, line 1",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Ascendancy Changes",
+      "Pathfinder"
+    ],
+    "parents": [],
+    "text": "The Sustainable Practices Ascendancy Passive Skill now grants 60% of Evasion Rating also grants Elemental Damage reduction (previously 50%).",
+    "entities": [
+      "Sustainable Practices"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 24, line 1",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Ascendancy Changes",
+      "Abyssal Lich"
+    ],
+    "parents": [
+      "Umbral Souls granted by the Umbral Well Ascendancy Passive Skill have had their bonuses adjusted:"
+    ],
+    "text": "Skeletal Warriors now grant 10% increased Block chance (previously 15% increased Attack Damage).",
+    "entities": [
+      "Skeletal Warriors"
+    ],
+    "direction": "mixed"
+  },
+  {
+    "source": "post 683, section 25, line 1",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Ascendancy Changes",
+      "Disciple of Varashta"
+    ],
+    "parents": [],
+    "text": "The Ruzhan's Trap Ascendancy Passive Skill and the Skill it grants have been renamed to \"Ruzhan's Gambit\".",
+    "entities": [
+      "Ruzhan's Trap"
+    ],
+    "direction": "neutral"
+  },
+  {
+    "source": "post 683, section 30, line 19",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Passive Skill Tree Changes"
+    ],
+    "parents": [],
+    "text": "Added a new Keystone Passive Skill to the north-west of the Witch/Sorceress starting location: Indomitable Will. This provides Modifiers which add a percentage of maximum Energy Shield to your Stun or Ailment Threshold add a percentage of maximum Mana to your Stun or Ailment Threshold instead.",
+    "entities": [
+      "Indomitable Will"
+    ],
+    "direction": "neutral"
+  },
+  {
+    "source": "post 683, section 32, line 4",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Bow Skill Changes"
+    ],
+    "parents": [],
+    "text": "Ice Shot: Now offered as a Tier 5 Skill Gem. The Shards Projectile count is no longer able to be modified. Shards now fire 7 Projectiles at all levels (previously 8-11 at gem levels 9-20).",
+    "entities": [
+      "Ice Shot"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 34, line 3",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Elemental Skill Changes"
+    ],
+    "parents": [],
+    "text": "Ball Lightning: Now deals 2-35 Lightning Damage at Gem level 11 (previously 2-33), scaling up to 6-119 Lightning Damage at Gem level 20 (previously 6-105). Now has 500% more chance to Shock (previously 375%).",
+    "entities": [
+      "Ball Lightning"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 34, line 4",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Elemental Skill Changes"
+    ],
+    "parents": [],
+    "text": "Comet: No longer has +1 second to Total Cast Time. It now has 2.4 seconds Base Cast Time (previously 1 second).",
+    "entities": [
+      "Comet"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 34, line 13",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Elemental Skill Changes"
+    ],
+    "parents": [],
+    "text": "Living Bomb: The Limit of 1 Active Seed is now per Enemy (previously global).",
+    "entities": [
+      "Living Bomb"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 36, line 9",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Occult Skill Changes"
+    ],
+    "parents": [],
+    "text": "Dark Effigy: Mana cost has been reduced by 70%.",
+    "entities": [
+      "Dark Effigy"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 36, line 3",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Occult Skill Changes"
+    ],
+    "parents": [],
+    "text": "New Skill: Soul Rend, available on a new base item Rending Staff. This skill removes Decay on targets to deal massively increased damage similarly to Soul Extraction.",
+    "entities": [
+      "Soul Rend"
+    ],
+    "direction": "neutral"
+  },
+  {
+    "source": "post 683, section 41, line 11",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Skill Changes",
+      "Spirit Skill Changes"
+    ],
+    "parents": [],
+    "text": "Herald of Plague: now spreads all regular poison on the target killed instead of only the strongest poison, but spreads each poison to a single enemy, prioritising different enemies if possible.",
+    "entities": [
+      "Herald of Plague"
+    ],
+    "direction": "mixed"
+  },
+  {
+    "source": "post 683, section 43, line 231",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Support Gem Changes"
+    ],
+    "parents": [],
+    "text": "Potent Exposure: Now grants 30% increased Effect of Exposure (previously 20%).",
+    "entities": [
+      "Potent Exposure"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 43, line 280",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Support Gem Changes"
+    ],
+    "parents": [],
+    "text": "Styrn's Mountain: Now grants 25% More Stun Threshold for Heavy Stuns while using Supported skills (previously 50%).",
+    "entities": [
+      "Styrn's Mountain"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 43, line 202",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Support Gem Changes"
+    ],
+    "parents": [],
+    "text": "Inexorable Critical II: Can no longer be obtained.",
+    "entities": [
+      "Inexorable Critical II"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 43, line 304",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Support Gem Changes"
+    ],
+    "parents": [],
+    "text": "Withering Touch: No longer has Supported Skills deal 25% less Damage.",
+    "entities": [
+      "Withering Touch"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 43, line 32",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Support Gem Changes"
+    ],
+    "parents": [],
+    "text": "New Support: Dismember II.",
+    "entities": [
+      "Dismember II"
+    ],
+    "direction": "neutral"
+  },
+  {
+    "source": "post 683, section 44, line 123",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Item Changes"
+    ],
+    "parents": [],
+    "text": "Slim Mace, Runeforged Slim Mace, Flared Mace and Flanged Mace now have 1.45 Attacks per second (previously 1.55).",
+    "entities": [
+      "Slim Mace",
+      "Runeforged Slim Mace",
+      "Flared Mace",
+      "Flanged Mace"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 44, line 97",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Item Changes"
+    ],
+    "parents": [],
+    "text": "Stone Runes now grant +50/80/110/140 to Stun and Ailment Threshold when socketed in Armour items (previously +50/75/100/125 to Stun Threshold Only).",
+    "entities": [
+      "Stone Rune"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 44, line 254",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Item Changes"
+    ],
+    "parents": [],
+    "text": "Renamed the Spear base type Sword Spear to Bladed Spear. We will probably avoid adding a Sword base type called Spear Sword.",
+    "entities": [
+      "Sword Spear"
+    ],
+    "direction": "neutral"
+  },
+  {
+    "source": "post 683, section 47, line 1",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Monster Changes"
+    ],
+    "parents": [],
+    "text": "Mighty Silverfist now has 15% base Critical Hit chance when tamed as a beast (previously 25%), and no longer has additional Critical Hit Damage.",
+    "entities": [
+      "Mighty Silverfist"
+    ],
+    "direction": "nerf"
+  },
+  {
+    "source": "post 683, section 54, line 44",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Bug Fixes",
+      "Bug Fixes — Skill Gems"
+    ],
+    "parents": [],
+    "text": "Fixed a bug where Mirage Archer and Mirage Deadeye would only use Rain of Arrows once and then do nothing for their remaining duration. They will now reuse the skill once all arrows from the previous use have landed.",
+    "entities": [
+      "Mirage Archer",
+      "Rain of Arrows"
+    ],
+    "direction": "buff"
+  },
+  {
+    "source": "post 683, section 54, line 49",
+    "section_path": [
+      "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "Bug Fixes",
+      "Bug Fixes — Skill Gems"
+    ],
+    "parents": [],
+    "text": "Fixed an issue where weapon swapping could cause Time of Need's timer to become extremely slow.",
+    "entities": [
+      "Time of Need"
+    ],
+    "direction": "buff"
+  }
+]

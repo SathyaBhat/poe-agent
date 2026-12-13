@@ -79,7 +79,21 @@ impl ChatAgent for StrandsAgent {
 
 fn reply(result: &AgentResult, tool_calls: usize, duration_ms: u128) -> Reply {
     let invocation = result.metrics().and_then(|m| m.latest_agent_invocation());
-    let usage = invocation
+    Reply {
+        text: result.to_string(),
+        stop_reason: result.stop_reason().to_string(),
+        model_calls: invocation.map_or(0, |invocation| invocation.cycles.len()),
+        tool_calls,
+        usage: usage_of(result),
+        duration_ms: u64::try_from(duration_ms).unwrap_or(u64::MAX),
+    }
+}
+
+/// Token usage of the invocation that produced `result`.
+pub(crate) fn usage_of(result: &AgentResult) -> TokenUsage {
+    result
+        .metrics()
+        .and_then(|m| m.latest_agent_invocation())
         .map(|invocation| {
             let usage = &invocation.usage;
             TokenUsage {
@@ -90,15 +104,7 @@ fn reply(result: &AgentResult, tool_calls: usize, duration_ms: u128) -> Reply {
                 cache_write: usage.cache_write_input_tokens.unwrap_or(0),
             }
         })
-        .unwrap_or_default();
-    Reply {
-        text: result.to_string(),
-        stop_reason: result.stop_reason().to_string(),
-        model_calls: invocation.map_or(0, |invocation| invocation.cycles.len()),
-        tool_calls,
-        usage,
-        duration_ms: u64::try_from(duration_ms).unwrap_or(u64::MAX),
-    }
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

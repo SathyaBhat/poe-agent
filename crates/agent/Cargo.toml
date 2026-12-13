@@ -13,6 +13,9 @@ async-trait = "0.1"
 aws-config = { version = "1.14", default-features = false, features = ["behavior-version-latest", "default-https-client", "rt-tokio", "credentials-process", "sso"] }
 aws-types = "1.8"
 futures = "0.3.34"
+poe-core = { path = "../poe-core" }
+poe-sources = { path = "../poe-sources" }
+schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 strands = "=0.1.0"

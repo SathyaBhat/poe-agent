@@ -16,6 +16,9 @@ dependencies = [
  "aws-config",
  "aws-types",
  "futures",
+ "poe-core",
+ "poe-sources",
+ "schemars",
  "serde",
  "serde_json",
  "strands",
@@ -2107,6 +2110,11 @@ version = "0.1.0"
 [[package]]
 name = "poe-core"
 version = "0.1.0"
+dependencies = [
+ "schemars",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "poe-sources"
