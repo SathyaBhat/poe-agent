@@ -1,0 +1,103 @@
+---
+title: PoE Agent — implementation plan
+created: 2026-12-12
+updated: 2026-12-12
+type: concept
+tags: [gaming, engineering, planning]
+sources: []
+confidence: medium
+status: planned
+---
+
+# PoE Agent — implementation plan
+
+Design and decisions: [[poe-agent]]. Copy this file into the `poe-agent` repo as `PLAN.md` once the repo exists. From then on, the repo copy is the one to update.
+
+## Task tracking rules (for the coding agent)
+
+Every task below is a todo item. The coding agent owns its status and must keep this file current as it works.
+
+**Statuses** (Obsidian Tasks syntax, so this file renders correctly in the vault):
+
+| Marker | Status | Meaning |
+|---|---|---|
+| `- [ ]` | todo | Not started |
+| `- [/]` | in-progress | Being worked on now |
+| `- [x]` | complete | Done, and its acceptance check passed |
+| `- [-]` | cancelled | Will not be done. Must include a reason. |
+
+**Rules:**
+1. Before starting a task, mark it `[/]` in-progress. Have at most one task in progress at a time unless tasks are explicitly being run in parallel.
+2. Mark a task `[x]` complete only after its **Done when** check has actually passed (build, test, or observed behaviour). Append the evidence: `✅ YYYY-MM-DD — <commit/PR or test output>`.
+3. Mark a task `[-]` cancelled instead of deleting it, and append `❌ YYYY-MM-DD — <reason>`. Never delete tasks.
+4. If a task turns out to be bigger than expected, split it into new sub-tasks under it with the next free IDs (e.g. `P1.4a`), and keep the parent in-progress until all its children are complete or cancelled.
+5. New work found along the way goes in as a new `[ ]` task in the right phase, never done silently.
+6. If a task is blocked, leave it `[/]` and add `⛔ blocked: <reason>`, then raise it with Sathya.
+7. Mirror the current phase into the coding agent's own todo tool at the start of each session, and write status changes back to this file before ending the session.
+8. Commit the status update in the same commit as the work it describes.
+
+Task format: `- [ ] **ID** Title — Done when: <check>`
+
+---
+
+## Phase 0 — Spikes (prove the risky parts)
+
+- [ ] **P0.1** Create the `poe-agent` GitHub repo and a Cargo workspace with the crates and apps from [[poe-agent#Workspace layout]], CI (fmt, clippy, test) on Windows and Linux — Done when: CI is green on an empty workspace.
+- [ ] **P0.2** Set up Bedrock access: an IAM user/role per host with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied.
+- [ ] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged.
+- [ ] **P0.4** Spike: GPUI window on Windows with a chat input and a streaming, markdown-rendered reply from the P0.3 agent — Done when: a multi-turn chat works without UI freezes.
+- [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and in a Linux container — Done when: the numbers match the PoB2 GUI for the Essence Drain/Contagion build on both platforms, or the Linux path is documented as not viable.
+- [ ] **P0.6** Spike: a GPUI transparent, always-on-top, click-through window over the game — Done when: it is shown to work or not; the result decides whether the overlay stays deferred.
+- [ ] **P0.7** Write up spike results and update [[poe-agent]] decisions — Done when: each spike has a go/no-go note and the open questions are updated.
+
+## Phase 1 — Foundation
+
+- [ ] **P1.1** `poe-core`: `Game`, `League`, `Character`, `BuildSnapshot` and item/mod types with serde — Done when: unit tests round-trip each type.
+- [ ] **P1.2** `pob`: decode a PoB code (URL-safe base64 → zlib → XML) and parse stats, skills and gear — Done when: tests pass against fixtures, including the Lich and the Disciple of Varashta builds.
+- [ ] **P1.3** `pob`: extract entities (gems, supports, keystones, notables, ascendancy nodes, uniques, key mod families) — Done when: fixture builds produce the expected entity sets.
+- [ ] **P1.4** Server skeleton: axum, Postgres via sqlx migrations, health endpoint, bearer-token auth, `docker-compose.yml` in the repo — Done when: `docker compose up` passes the health check locally.
+- [ ] **P1.5** Server: character and snapshot CRUD with versioned snapshots — Done when: integration tests create a character, add two snapshots, and diff them.
+- [ ] **P1.6** Server: MCP endpoint (rmcp) exposing `list_characters`, `get_character`, `get_snapshot`, `diff_snapshots` — Done when: an MCP client lists and calls these tools.
+- [ ] **P1.7** CI: build and push the server image to GHCR on `main` — Done when: the image is in GHCR with the commit SHA tag.
+- [ ] **P1.8** Deploy to Wraeclast: register the compose app in Dokploy pointing at the `poe-agent` repo, with env vars (DB, Bedrock, auth token, Discord webhook) — Done when: the health endpoint returns 200 from the desktop over the chosen network path.
+- [ ] **P1.9** Desktop: PoB2 builds-folder watcher that uploads a snapshot on save, plus pasting a PoB code in chat — Done when: saving in PoB2 creates a new snapshot version on the server.
+- [ ] **P1.10** Desktop: chat UI on the GPUI spike, with the orchestrator connected to the server's MCP tools and one Strands session per character — Done when: asking "summarise my Lich build" returns stats read from the latest snapshot.
+- [ ] **P1.11** Desktop: character list and switching, with active/retired status — Done when: switching characters changes the chat session and its context.
+
+## Phase 2 — Patch impact
+
+- [ ] **P2.1** `poe-sources`: patch-notes and hotfix fetcher for the PoE 2 forum and news, deduped by URL and content hash — Done when: it finds the last three patch posts and doesn't re-fetch unchanged ones.
+- [ ] **P2.2** Section splitter with a parse report (sections read, sections failed) — Done when: running it on the last major patch gives a parse report that accounts for every section.
+- [ ] **P2.3** Change extraction with Haiku structured output into `PatchChange` — Done when: a hand-labelled sample of 30 lines extracts with ≥90% correct entity and direction.
+- [ ] **P2.4** Match changes to each active character's entities, then write impact notes with Sonnet — Done when: a known nerf to a gem in a fixture build is flagged for that build only.
+- [ ] **P2.5** Discord webhook notifier: one message per patch with per-character impact and the parse report — Done when: a test patch posts to the dedicated channel.
+- [ ] **P2.6** Scheduler: poll every 30 min and run the pipeline on new posts — Done when: it runs for 24h on Wraeclast with no duplicate notifications.
+- [ ] **P2.7** (if P0.5 succeeds) Before/after PoB diff on PoB version bumps, added to impact notes — Done when: an impact note includes a numeric DPS/EHP change.
+- [ ] **P2.8** MCP tool `get_patch_changes(character?)` and asking about it in chat — Done when: "how did the last patch affect me?" answers from stored notes.
+
+## Phase 3 — Market and loot filter
+
+- [ ] **P3.1** poe.ninja PoE 2 price collector (hourly) into `PriceSnapshot` — Done when: 24h of snapshots are stored for the current league.
+- [ ] **P3.2** Price movers and watchlist job, filtered by farming strategy, with a daily Discord digest — Done when: the digest lists the top movers with their price change.
+- [ ] **P3.3** Trade API client: rate-limit-aware (`X-Rate-Limit-*`), identifying User-Agent, cached — Done when: a burst test never goes over the limit and backs off on 429.
+- [ ] **P3.4** Desktop: Ctrl+C item hotkey that parses item text, price-checks it, and says if it upgrades a tracked character — Done when: copying a rare in game shows a price range and an upgrade verdict.
+- [ ] **P3.5** `filter`: parse a NeverSink/FilterBlade `.filter` and prepend agent rule blocks — Done when: the merged filter loads in game with no errors and agent rules take precedence.
+- [ ] **P3.6** Desktop: watch the FilterBlade export, fall back to NeverSink's GitHub release, and write `NeverSink+Agent.filter` to `Documents\My Games\Path of Exile 2\` — Done when: a new FilterBlade export produces an updated merged file automatically.
+- [ ] **P3.7** Agent rules: generate them from each character's upgrade bases, craft targets, and watchlist items — Done when: a watchlist item that NeverSink hides is shown by the merged filter.
+
+## Phase 4 — Upgrades and crafting
+
+- [ ] **P4.1** Game-data refresh from the PoB2 repo data (mods, bases, tiers, weights), versioned by patch — Done when: mod lookup for a given base and item level matches poe2db for a sample of 10 bases.
+- [ ] **P4.2** Weak-slot detection per snapshot (low tiers, low item level, uncapped resistances after −60%, mixed life/ES) — Done when: the fixture builds produce the expected weak slots.
+- [ ] **P4.3** Upgrade search: build a trade query per weak slot within a budget — Done when: it returns candidate items for a chosen slot.
+- [ ] **P4.4** Rank candidates by headless PoB change per Divine (depends on P0.5) — Done when: the ranked list shows the DPS/EHP change and price for each item.
+- [ ] **P4.5** Crafting calculator: mod probabilities and expected cost from live prices — Done when: the expected cost for a sample craft is within the range of a manual calculation.
+- [ ] **P4.6** CraftAdvisor and BuildAdvisor split into agents-as-tools, if the single orchestrator's prompt has grown too large — Done when: routing tests send each query type to the right specialist.
+
+## Backlog (blocked or deferred)
+
+- [ ] **B1** Stash scanning — ⛔ blocked: needs GGG OAuth (registration closed).
+- [ ] **B2** Online item-filter sync via `account:item_filter` — ⛔ blocked: needs GGG OAuth.
+- [ ] **B3** Discord chat bot.
+- [ ] **B4** PoE 1 support.
+- [ ] **B5** In-game overlay (depends on P0.6).

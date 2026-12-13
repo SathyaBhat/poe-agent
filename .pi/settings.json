@@ -1,0 +1,30 @@
+{
+  "lastChangelogVersion": "1.8.0",
+  "defaultProvider": "kiro",
+  "defaultModel": "claude-opus-5-5",
+  "showHardwareCursor": false,
+  "enabledModels": [
+    "kiro/claude-opus-5-5",
+    "kiro/claude-sonnet-5-5",
+    "kiro/deepseek-3-2",
+    "kiro/auto"
+  ],
+  "packages": [
+    "npm:pi-provider-kiro"
+  ],
+  "hideThinkingBlock": true,
+  "terminal": {
+    "showTerminalProgress": true
+  },
+  "defaultProjectTrust": "ask",
+  "steeringMode": "one-at-a-time",
+  "defaultTools": [
+    "+codemode"
+  ],
+  "notices": {
+    "cacheMisses": true,
+    "cacheWarming": true,
+    "compactionCosts": true,
+    "reasoningDrops": true
+  }
+}
