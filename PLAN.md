@@ -1,7 +1,7 @@
 ---
 title: PoE Agent — implementation plan
 created: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 type: concept
 tags: [gaming, engineering, planning]
 sources: []
@@ -58,7 +58,7 @@ Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless
 
 - [x] **P0.1** Create the `poe-agent` GitHub repo and a Cargo workspace with the crates and apps from [[poe-agent#Workspace layout]], CI (fmt, clippy, test) on Windows and Linux — Done when: CI is green on an empty workspace. ✅ 2026-12-13 — CI green on 858c4aa (run 49085076720, fmt + clippy/test on ubuntu-latest and windows-latest)
 - [x] **P0.2** Set up Bedrock access: an IAM role per host via IAM Roles Anywhere with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied. ✅ 2026-12-13 — infra/aws/setup.sh; from both hosts, au. Sonnet 5.5 and Haiku 5.5 return "ok", while global. Sonnet 5.5 and au. Sonnet 4.6 get AccessDeniedException; $20 budget with 80% actual and 100% forecast alerts
-- [/] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged.
+- [x] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged. ✅ 2026-12-13 — 9ce28a3, CI run 49095409723; `cargo run -p agent --example chat_spike -- --demo` on au. Sonnet 5.5 streamed a reply after 3 `check_resistance` calls, logging input 6, output 261, cache read 630, cache write 998 tokens over 2 model calls; Haiku 5.5 also works. Ignored live tests pass with `AWS_BEARER_TOKEN_BEDROCK` and `AWS_PROFILE=bedrock` set, and `global.` Sonnet is denied
 - [ ] **P0.4** Spike: GPUI window on Windows with a chat input and a streaming, markdown-rendered reply from the P0.3 agent — Done when: a multi-turn chat works without UI freezes.
 - [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and on Linux in a spike container on Wraeclast, deployed through Dokploy or as a one-off `docker run` on the host — Done when: the numbers match the PoB2 GUI for the Essence Drain/Contagion build on both platforms, or the Linux path is documented as not viable.
 - [ ] **P0.6** Spike: a GPUI transparent, always-on-top, click-through window over the game — Done when: it is shown to work or not; the result decides whether the overlay stays deferred.
