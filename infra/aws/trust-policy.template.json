@@ -1,0 +1,14 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Principal": { "Service": "rolesanywhere.amazonaws.com" },
+      "Action": ["sts:AssumeRole", "sts:TagSession", "sts:SetSourceIdentity"],
+      "Condition": {
+        "StringEquals": { "aws:PrincipalTag/x509Subject/CN": "__CN__" },
+        "ArnEquals": { "aws:SourceArn": "__TRUST_ANCHOR_ARN__" }
+      }
+    }
+  ]
+}

@@ -1,3 +1,6 @@
 /target
 .pi/npm/
 .env
+*.key
+*.csr
+*.pem

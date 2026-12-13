@@ -1,0 +1,33 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "InvokeAuInferenceProfiles",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:ap-southeast-2:438465161071:inference-profile/au.anthropic.claude-sonnet-5-5",
+        "arn:aws:bedrock:ap-southeast-2:438465161071:inference-profile/au.anthropic.claude-haiku-5-5"
+      ]
+    },
+    {
+      "Sid": "InvokeModelsOnlyThroughThoseProfiles",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": [
+        "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-sonnet-5-5",
+        "arn:aws:bedrock:ap-southeast-4::foundation-model/anthropic.claude-sonnet-5-5",
+        "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-haiku-5-5",
+        "arn:aws:bedrock:ap-southeast-4::foundation-model/anthropic.claude-haiku-5-5"
+      ],
+      "Condition": {
+        "StringEquals": {
+          "bedrock:InferenceProfileArn": [
+            "arn:aws:bedrock:ap-southeast-2:438465161071:inference-profile/au.anthropic.claude-sonnet-5-5",
+            "arn:aws:bedrock:ap-southeast-2:438465161071:inference-profile/au.anthropic.claude-haiku-5-5"
+          ]
+        }
+      }
+    }
+  ]
+}
