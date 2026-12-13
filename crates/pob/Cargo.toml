@@ -1,0 +1,14 @@
+[package]
+name = "pob"
+description = "Path of Building code/XML decoding, entity extraction and headless calc runner"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

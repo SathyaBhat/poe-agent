@@ -42,7 +42,7 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 
 ## Phase 0 — Spikes (prove the risky parts)
 
-- [ ] **P0.1** Create the `poe-agent` GitHub repo and a Cargo workspace with the crates and apps from [[poe-agent#Workspace layout]], CI (fmt, clippy, test) on Windows and Linux — Done when: CI is green on an empty workspace.
+- [/] **P0.1** Create the `poe-agent` GitHub repo and a Cargo workspace with the crates and apps from [[poe-agent#Workspace layout]], CI (fmt, clippy, test) on Windows and Linux — Done when: CI is green on an empty workspace.
 - [ ] **P0.2** Set up Bedrock access: an IAM user/role per host with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied.
 - [ ] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged.
 - [ ] **P0.4** Spike: GPUI window on Windows with a chat input and a streaming, markdown-rendered reply from the P0.3 agent — Done when: a multi-turn chat works without UI freezes.

@@ -1,0 +1,14 @@
+[package]
+name = "agent"
+description = "Strands agents, prompts and tool definitions shared by desktop and server"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true
