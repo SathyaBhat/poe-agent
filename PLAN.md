@@ -40,15 +40,15 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 
 ## Current track: patch agent first
 
-Decided 2026-12-13: ship the patch-impact pipeline before the desktop app. Work the tasks in this order; the rest of each phase waits.
+Decided 2026-12-13: ship the patch-impact pipeline before the desktop app. Revised 2026-12-13: the patch agent always produces a summary of the changes, and adds impact notes for whatever builds are defined, which may be none. No character is hard-coded. Work the tasks in this order; the rest of each phase waits.
 
-1. **P2.1**, **P2.2**: fetch and split patch notes (no input needed).
-2. **P0.2**, **P0.3**: Bedrock access and a Strands agent (use the `poe-agent` AWS profile).
-3. **P1.1**, **P1.2**, **P1.3**: domain types, PoB decode and entity extraction (needs the PoB codes for fixtures).
-4. **P1.4**, **P1.5**, **P1.12**: server on Wraeclast Postgres, snapshots, and adding a character from a pasted PoB code.
-5. **P2.3**, **P2.4**: change extraction and matching to characters.
-6. **P1.7**, **P1.8**: GHCR image and Dokploy deploy.
-7. **P2.5**, **P2.6**: Discord notifications, daily and on-demand runs.
+1. **P2.1**, **P2.2**: fetch and split patch notes. Done.
+2. **P0.2**, **P0.3**: Bedrock access and a Strands agent. Done.
+3. **P2.3**, **P2.9**: extract changes and write the patch summary. Needs no builds.
+4. **P2.5**: Discord notifier posting the summary (needs the webhook URL).
+5. **P1.4**, **P1.7**, **P1.8**, **P2.6**: server, image, Dokploy deploy, and daily plus on-demand runs. Patch summaries go live here, before any build exists.
+6. **P1.1**, **P1.2**, **P1.3**, **P1.5**, **P1.12**: optional builds: domain types, PoB decode, entity extraction, snapshots, and adding a build from a pasted PoB code.
+7. **P2.4**: impact notes for each defined build, added to the summary.
 
 Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless PoB (P0.5, P2.7) and the MCP tools (P1.6, P2.8).
 
@@ -60,14 +60,14 @@ Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless
 - [x] **P0.2** Set up Bedrock access: an IAM role per host via IAM Roles Anywhere with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied. ✅ 2026-12-13 — infra/aws/setup.sh; from both hosts, au. Sonnet 5.5 and Haiku 5.5 return "ok", while global. Sonnet 5.5 and au. Sonnet 4.6 get AccessDeniedException; $20 budget with 80% actual and 100% forecast alerts
 - [x] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged. ✅ 2026-12-13 — 9ce28a3, CI run 49095409723; `cargo run -p agent --example chat_spike -- --demo` on au. Sonnet 5.5 streamed a reply after 3 `check_resistance` calls, logging input 6, output 261, cache read 630, cache write 998 tokens over 2 model calls; Haiku 5.5 also works. Ignored live tests pass with `AWS_BEARER_TOKEN_BEDROCK` and `AWS_PROFILE=bedrock` set, and `global.` Sonnet is denied
 - [ ] **P0.4** Spike: GPUI window on Windows with a chat input and a streaming, markdown-rendered reply from the P0.3 agent — Done when: a multi-turn chat works without UI freezes.
-- [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and on Linux in a spike container on Wraeclast, deployed through Dokploy or as a one-off `docker run` on the host — Done when: the numbers match the PoB2 GUI for the Essence Drain/Contagion build on both platforms, or the Linux path is documented as not viable.
+- [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and on Linux in a spike container on Wraeclast, deployed through Dokploy or as a one-off `docker run` on the host — Done when: the numbers match the PoB2 GUI for a fixture build on both platforms, or the Linux path is documented as not viable.
 - [ ] **P0.6** Spike: a GPUI transparent, always-on-top, click-through window over the game — Done when: it is shown to work or not; the result decides whether the overlay stays deferred.
 - [ ] **P0.7** Write up spike results and update [[poe-agent]] decisions — Done when: each spike has a go/no-go note and the open questions are updated.
 
 ## Phase 1 — Foundation
 
 - [ ] **P1.1** `poe-core`: `Game`, `League`, `Character`, `BuildSnapshot` and item/mod types with serde — Done when: unit tests round-trip each type.
-- [ ] **P1.2** `pob`: decode a PoB code (URL-safe base64 → zlib → XML) and parse stats, skills and gear — Done when: tests pass against fixtures, including the Lich and the Disciple of Varashta builds.
+- [ ] **P1.2** `pob`: decode a PoB code (URL-safe base64 → zlib → XML) and parse stats, skills and gear — Done when: tests pass against fixture builds from real PoB2 exports, covering at least two different classes.
 - [ ] **P1.3** `pob`: extract entities (gems, supports, keystones, notables, ascendancy nodes, uniques, key mod families) — Done when: fixture builds produce the expected entity sets.
 - [ ] **P1.4** Server skeleton: axum, Postgres via sqlx migrations, health endpoint, bearer-token auth, `docker-compose.yml` in the repo for Dokploy — Done when: the server runs locally with `cargo run` against Postgres on Wraeclast, migrations apply, and the health check passes. (The Dokploy deploy is P1.8.)
 - [ ] **P1.5** Server: character and snapshot CRUD with versioned snapshots — Done when: integration tests create a character, add two snapshots, and diff them.
@@ -75,20 +75,21 @@ Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless
 - [ ] **P1.7** CI: build and push the server image to GHCR on `main` — Done when: the image is in GHCR with the commit SHA tag.
 - [ ] **P1.8** Deploy to Wraeclast: register the compose app in Dokploy pointing at the `poe-agent` repo, with env vars (DB, Bedrock, auth token, Discord webhook) — Done when: the health endpoint returns 200 from the desktop over the chosen network path.
 - [ ] **P1.9** Desktop: PoB2 builds-folder watcher that uploads a snapshot on save, plus pasting a PoB code in chat — Done when: saving in PoB2 creates a new snapshot version on the server.
-- [ ] **P1.10** Desktop: chat UI on the GPUI spike, with the orchestrator connected to the server's MCP tools and one Strands session per character — Done when: asking "summarise my Lich build" returns stats read from the latest snapshot.
+- [ ] **P1.10** Desktop: chat UI on the GPUI spike, with the orchestrator connected to the server's MCP tools and one Strands session per character — Done when: asking to summarise a tracked build returns stats read from its latest snapshot.
 - [ ] **P1.11** Desktop: character list and switching, with active/retired status — Done when: switching characters changes the chat session and its context.
-- [ ] **P1.12** Server: authenticated endpoint that adds or updates a character from a pasted PoB code and stores a snapshot — Done when: posting the Lich's PoB code creates the character and a snapshot with its entities.
+- [ ] **P1.12** Server: authenticated endpoint that adds or updates a character from a pasted PoB code and stores a snapshot — Done when: posting a PoB code creates the character and a snapshot with its entities.
 
 ## Phase 2 — Patch impact
 
 - [x] **P2.1** `poe-sources`: patch-notes and hotfix fetcher using the pathofexile2.com community posts JSON API (`/internal-api/community/posts?sort=new&tags[]=patch-notes`, then `/posts/{id}`), deduped by post id and content hash, behind a trait, failing loudly on an unexpected response shape — Done when: it finds the last three patch posts and doesn't re-fetch unchanged ones. ✅ 2026-12-13 — 5401f45, CI run 49086573096; live test found Hotfix 7, 6 and 5, and a second fetch classified all three as unchanged
 - [x] **P2.2** Section splitter over the post's ProseMirror document (headings → sections, list items → change lines), with a parse report (sections read, nodes skipped) — Done when: running it on the last major patch gives a parse report that accounts for every section. ✅ 2026-12-13 — d712657, CI run 49087128054; 1.0.0 notes: 67 sections, 2007 change lines, 34 notes, 13 skipped (11 image, 2 empty), all accounted for
 - [ ] **P2.3** Change extraction with Haiku structured output into `PatchChange` — Done when: a hand-labelled sample of 30 lines extracts with ≥90% correct entity and direction.
-- [ ] **P2.4** Match changes to each active character's entities, then write impact notes with Sonnet — Done when: a known nerf to a gem in a fixture build is flagged for that build only.
-- [ ] **P2.5** Discord webhook notifier: one message per patch with per-character impact and the parse report — Done when: a test patch posts to the dedicated channel.
+- [ ] **P2.4** Match changes to the entities of each active build, if any are defined, then write impact notes with Sonnet — Done when: a known nerf to a gem in one fixture build is flagged for that build only, and a run with no builds produces the summary alone without errors.
+- [ ] **P2.5** Discord webhook notifier: one message per patch with the change summary and parse report, plus per-build impact when builds are defined — Done when: a test patch posts to the dedicated channel, both with no builds and with one.
 - [ ] **P2.6** Scheduler: check once every 24h, plus an on-demand trigger (authenticated server endpoint), and run the pipeline on new posts — Done when: two daily runs and one on-demand run on Wraeclast produce no duplicate notifications.
 - [ ] **P2.7** (if P0.5 succeeds) Before/after PoB diff on PoB version bumps, added to impact notes — Done when: an impact note includes a numeric DPS/EHP change.
 - [ ] **P2.8** MCP tool `get_patch_changes(character?)` and asking about it in chat — Done when: "how did the last patch affect me?" answers from stored notes.
+- [ ] **P2.9** Patch summary: group the extracted changes by area (skills, supports, ascendancies, items, mechanics), with buffs, nerfs and reworks called out, and include the parse report. It needs no builds — Done when: the summary of the 1.0.0 notes covers every section the parse report read, and each listed change links back to its raw line.
 
 ## Phase 3 — Market and loot filter
 
