@@ -33,6 +33,18 @@ A `poe-agent-monthly` cost budget of USD 20 emails at 80% actual and 100% foreca
 
 Host certificates expire after one year (2027-12-13). Renew with `pki.py sign` on a new CSR.
 
+## Created resources (2026-12-13)
+
+- Trust anchor: `arn:aws:rolesanywhere:ap-southeast-2:438465161071:trust-anchor/35d4b22b-d8eb-442f-9219-bfd7206341b8`
+- Profile: `arn:aws:rolesanywhere:ap-southeast-2:438465161071:profile/ac70daa4-324e-4f5e-9eb6-4efcd060f00b`
+- Roles: `arn:aws:iam::438465161071:role/poe-agent-desktop`, `arn:aws:iam::438465161071:role/poe-agent-wraeclast`
+- Budget: `poe-agent-monthly`, USD 20/month, emails at 80% actual and 100% forecast
+
+Both hosts have a `poe-agent` profile in `~/.aws/config` (backup of the previous file at
+`~/.aws/config.bak-poe-agent`). Verified from each host: Sonnet 5.5 and Haiku 5.5 through the
+`au.` profiles succeed, while `global.anthropic.claude-sonnet-5-5` and `au.anthropic.claude-sonnet-4-6`
+are denied. The desktop certificate cannot assume the Wraeclast role.
+
 ## Run it
 
 ```bash

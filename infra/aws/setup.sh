@@ -19,15 +19,21 @@ HOSTS=(poe-agent-desktop poe-agent-wraeclast)
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export AWS_PAGER=""
 
-actual=$(aws sts get-caller-identity --query Account --output text)
+# aws.exe on Windows ends lines with \r; strip it so captured values compare cleanly.
+awsq() { aws "$@" | tr -d '\r'; }
+# Native Windows tools need Windows paths when run from Git Bash.
+native_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+PERMISSIONS="$(cat "$HERE/bedrock-invoke-policy.json")"
+
+actual=$(awsq sts get-caller-identity --query Account --output text)
 [[ "$actual" == "$ACCOUNT" ]] || { echo "wrong account: $actual (want $ACCOUNT)" >&2; exit 1; }
 
 # 1. Trust anchor
-anchor_arn=$(aws rolesanywhere list-trust-anchors --region "$REGION" \
+anchor_arn=$(awsq rolesanywhere list-trust-anchors --region "$REGION" \
   --query "trustAnchors[?name=='poe-agent'].trustAnchorArn | [0]" --output text)
 if [[ "$anchor_arn" == "None" ]]; then
-  ca_body=$(python -c "import sys,json;print(json.dumps(open(sys.argv[1]).read()))" "$CA_PEM")
-  anchor_arn=$(aws rolesanywhere create-trust-anchor --region "$REGION" --name poe-agent --enabled \
+  ca_body=$(python -c "import sys,json;print(json.dumps(open(sys.argv[1]).read()))" "$(native_path "$CA_PEM")" | tr -d '\r')
+  anchor_arn=$(awsq rolesanywhere create-trust-anchor --region "$REGION" --name poe-agent --enabled \
     --source "{\"sourceType\":\"CERTIFICATE_BUNDLE\",\"sourceData\":{\"x509CertificateData\":$ca_body}}" \
     --query trustAnchor.trustAnchorArn --output text)
   echo "created trust anchor $anchor_arn"
@@ -49,15 +55,15 @@ for host in "${HOSTS[@]}"; do
     echo "created role $host"
   fi
   aws iam put-role-policy --role-name "$host" --policy-name bedrock-invoke \
-    --policy-document "file://$HERE/bedrock-invoke-policy.json"
+    --policy-document "$PERMISSIONS"
   role_arns+=("arn:aws:iam::$ACCOUNT:role/$host")
 done
 
 # 3. Roles Anywhere profile (session policy-free; the role policies do the limiting)
-profile_arn=$(aws rolesanywhere list-profiles --region "$REGION" \
+profile_arn=$(awsq rolesanywhere list-profiles --region "$REGION" \
   --query "profiles[?name=='poe-agent'].profileArn | [0]" --output text)
 if [[ "$profile_arn" == "None" ]]; then
-  profile_arn=$(aws rolesanywhere create-profile --region "$REGION" --name poe-agent --enabled \
+  profile_arn=$(awsq rolesanywhere create-profile --region "$REGION" --name poe-agent --enabled \
     --role-arns "${role_arns[@]}" --duration-seconds 3600 \
     --query profile.profileArn --output text)
   echo "created profile $profile_arn"
@@ -84,4 +90,4 @@ fi
 echo
 echo "trust anchor: $anchor_arn"
 echo "profile:      $profile_arn"
-printf 'role:         %s\n' "${role_arns[@]}"
+printf "role:         %s\n" "${role_arns[@]}"

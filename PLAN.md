@@ -43,7 +43,7 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 Decided 2026-12-13: ship the patch-impact pipeline before the desktop app. Work the tasks in this order; the rest of each phase waits.
 
 1. **P2.1**, **P2.2**: fetch and split patch notes (no input needed).
-2. **P0.2**, **P0.3**: Bedrock access and a Strands agent (needs the AWS profile).
+2. **P0.2**, **P0.3**: Bedrock access and a Strands agent (use the `poe-agent` AWS profile).
 3. **P1.1**, **P1.2**, **P1.3**: domain types, PoB decode and entity extraction (needs the PoB codes for fixtures).
 4. **P1.4**, **P1.5**, **P1.12**: server on Wraeclast Postgres, snapshots, and adding a character from a pasted PoB code.
 5. **P2.3**, **P2.4**: change extraction and matching to characters.
@@ -57,7 +57,7 @@ Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless
 ## Phase 0 — Spikes (prove the risky parts)
 
 - [x] **P0.1** Create the `poe-agent` GitHub repo and a Cargo workspace with the crates and apps from [[poe-agent#Workspace layout]], CI (fmt, clippy, test) on Windows and Linux — Done when: CI is green on an empty workspace. ✅ 2026-12-13 — CI green on 858c4aa (run 49085076720, fmt + clippy/test on ubuntu-latest and windows-latest)
-- [/] **P0.2** Set up Bedrock access: an IAM user/role per host with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied. ⛔ blocked: needs an admin profile for 438465161071 and the budget alert email to run `infra/aws/setup.sh`. Certificates and signing helper are in place on both hosts (4f0e321).
+- [x] **P0.2** Set up Bedrock access: an IAM role per host via IAM Roles Anywhere with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied. ✅ 2026-12-13 — infra/aws/setup.sh; from both hosts, au. Sonnet 5.5 and Haiku 5.5 return "ok", while global. Sonnet 5.5 and au. Sonnet 4.6 get AccessDeniedException; $20 budget with 80% actual and 100% forecast alerts
 - [ ] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged.
 - [ ] **P0.4** Spike: GPUI window on Windows with a chat input and a streaming, markdown-rendered reply from the P0.3 agent — Done when: a multi-turn chat works without UI freezes.
 - [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and on Linux in a spike container on Wraeclast, deployed through Dokploy or as a one-off `docker run` on the host — Done when: the numbers match the PoB2 GUI for the Essence Drain/Contagion build on both platforms, or the Linux path is documented as not viable.
