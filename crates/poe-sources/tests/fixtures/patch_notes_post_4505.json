@@ -1,0 +1,132 @@
+{
+  "data": {
+    "author": {
+      "uuid": "cce9fe64-2082-40e2-9214-5d3a7907f7da",
+      "name": "Alexander_GGG#0000",
+      "staff": true,
+      "avatar": "https://example.invalid/avatar.webp",
+      "customAvatar": false
+    },
+    "identityTheme": "staff",
+    "commentStatus": "open",
+    "commentCount": 63,
+    "content": {
+      "type": "doc",
+      "content": [
+        {
+          "type": "heading",
+          "attrs": {
+            "id": null,
+            "level": 2,
+            "textAlign": null
+          },
+          "content": [
+            {
+              "text": "1.0.0 Hotfix 7",
+              "type": "text"
+            }
+          ]
+        },
+        {
+          "type": "bulletList",
+          "content": [
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "textAlign": null
+                  },
+                  "content": [
+                    {
+                      "text": "Gemling Mage's \"Lightning Slam\" skill now deals 75% less Damage.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "textAlign": null
+                  },
+                  "content": [
+                    {
+                      "text": "Fixed a bug where some higher tier modifiers on Prospero's Coins were unable to generate.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "textAlign": null
+                  },
+                  "content": [
+                    {
+                      "text": "Fixed a client crash.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "type": "listItem",
+              "content": [
+                {
+                  "type": "paragraph",
+                  "attrs": {
+                    "textAlign": null
+                  },
+                  "content": [
+                    {
+                      "text": "Fixed 2 instance crashes.",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "attrs": {
+            "textAlign": null
+          }
+        }
+      ]
+    },
+    "id": 4505,
+    "locale": "en_US",
+    "title": "1.0.0 Hotfix 7",
+    "type": "patch_notes",
+    "createTime": "2026-12-13T03:16:09+00:00",
+    "pinned": false,
+    "slug": null,
+    "votable": false,
+    "tags": [
+      {
+        "drillDownTags": [],
+        "id": "patch-notes",
+        "title": "Patch Notes",
+        "description": "Patch notes for Path of Exile 2 updates",
+        "colour": null
+      }
+    ],
+    "relatedLanguages": [],
+    "voteCount": 0
+  },
+  "meta": {}
+}

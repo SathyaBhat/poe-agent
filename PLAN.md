@@ -38,6 +38,20 @@ Every task below is a todo item. The coding agent owns its status and must keep 
 
 Task format: `- [ ] **ID** Title — Done when: <check>`
 
+## Current track: patch agent first
+
+Decided 2026-12-13: ship the patch-impact pipeline before the desktop app. Work the tasks in this order; the rest of each phase waits.
+
+1. **P2.1**, **P2.2**: fetch and split patch notes (no input needed).
+2. **P0.2**, **P0.3**: Bedrock access and a Strands agent (needs the AWS profile).
+3. **P1.1**, **P1.2**, **P1.3**: domain types, PoB decode and entity extraction (needs the PoB codes for fixtures).
+4. **P1.4**, **P1.5**, **P1.12**: server on Wraeclast Postgres, snapshots, and adding a character from a pasted PoB code.
+5. **P2.3**, **P2.4**: change extraction and matching to characters.
+6. **P1.7**, **P1.8**: GHCR image and Dokploy deploy.
+7. **P2.5**, **P2.6**: Discord notifications, daily and on-demand runs.
+
+Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless PoB (P0.5, P2.7) and the MCP tools (P1.6, P2.8).
+
 ---
 
 ## Phase 0 — Spikes (prove the risky parts)
@@ -63,10 +77,11 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 - [ ] **P1.9** Desktop: PoB2 builds-folder watcher that uploads a snapshot on save, plus pasting a PoB code in chat — Done when: saving in PoB2 creates a new snapshot version on the server.
 - [ ] **P1.10** Desktop: chat UI on the GPUI spike, with the orchestrator connected to the server's MCP tools and one Strands session per character — Done when: asking "summarise my Lich build" returns stats read from the latest snapshot.
 - [ ] **P1.11** Desktop: character list and switching, with active/retired status — Done when: switching characters changes the chat session and its context.
+- [ ] **P1.12** Server: authenticated endpoint that adds or updates a character from a pasted PoB code and stores a snapshot — Done when: posting the Lich's PoB code creates the character and a snapshot with its entities.
 
 ## Phase 2 — Patch impact
 
-- [ ] **P2.1** `poe-sources`: patch-notes and hotfix fetcher using the pathofexile2.com community posts JSON API (`/internal-api/community/posts?sort=new&tags[]=patch-notes`, then `/posts/{id}`), deduped by post id and content hash, behind a trait, failing loudly on an unexpected response shape — Done when: it finds the last three patch posts and doesn't re-fetch unchanged ones.
+- [/] **P2.1** `poe-sources`: patch-notes and hotfix fetcher using the pathofexile2.com community posts JSON API (`/internal-api/community/posts?sort=new&tags[]=patch-notes`, then `/posts/{id}`), deduped by post id and content hash, behind a trait, failing loudly on an unexpected response shape — Done when: it finds the last three patch posts and doesn't re-fetch unchanged ones.
 - [ ] **P2.2** Section splitter over the post's ProseMirror document (headings → sections, list items → change lines), with a parse report (sections read, nodes skipped) — Done when: running it on the last major patch gives a parse report that accounts for every section.
 - [ ] **P2.3** Change extraction with Haiku structured output into `PatchChange` — Done when: a hand-labelled sample of 30 lines extracts with ≥90% correct entity and direction.
 - [ ] **P2.4** Match changes to each active character's entities, then write impact notes with Sonnet — Done when: a known nerf to a gem in a fixture build is flagged for that build only.

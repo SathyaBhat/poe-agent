@@ -1,0 +1,1467 @@
+{
+  "data": [
+    {
+      "author": {
+        "uuid": "cce9fe64-2082-40e2-9214-5d3a7907f7da",
+        "name": "Alexander_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 63,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix 7",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Gemling Mage's \"Lightning Slam\" skill now deals 75% less Damage.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where some higher tier modifiers on Prospero's Coins were unable to generate.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a client crash.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 2 instance crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 4505,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix 7",
+      "type": "patch_notes",
+      "createTime": "2026-12-13T03:16:09+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "553eaaea-d35c-4258-87bb-7ba800651ce6",
+        "name": "Kieren_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 31,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix 6",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where Ailith was not granting you the power to burn down Breach Hive walls.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where Vandros' icon was missing on the Atlas UI",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a login failure on the Path of Exile 2 Epic client.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 3 instance crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "You will need to restart your client to receive the client fixes in this hotfix.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 4349,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix 6",
+      "type": "patch_notes",
+      "createTime": "2026-12-13T01:06:54+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "cce9fe64-2082-40e2-9214-5d3a7907f7da",
+        "name": "Alexander_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 144,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix 5",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where some skills in the Lumerius and end of Act 6 boss fight could not be Dodge Rolled.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Igniferis now once again recovers 1 Life for every 0.2 Life Recovery per second from Regeneration every 4 seconds. This, as originally patch noted was intended to be 4 Life every 0.5 seconds, but was actually 4 Life every 0.2 seconds. This is a temporary change until we can correct both values.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 2941,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix 5",
+      "type": "patch_notes",
+      "createTime": "2026-12-12T08:31:08+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "cce9fe64-2082-40e2-9214-5d3a7907f7da",
+        "name": "Alexander_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 31,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix 4",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Reduced the damage Lumerius deals with a number of his abilities in phase 2.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Shroud is temporarily not able to kill enemies with Hits, and cannot inflict damaging ailments.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where Master at Arms ascendancy couldn't unallocate Manifold Master.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a Bug where Titan's Hulking Form was increasing the effect of Campaign Character Bonuses.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where the War Spoils in Kinfolk Bestiary could be empty.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where Spectral Fire from Fairgraves' Curse Artillery Bow could Ignite.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a client crash",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 2895,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix 4",
+      "type": "patch_notes",
+      "createTime": "2026-12-12T08:01:19+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "cce9fe64-2082-40e2-9214-5d3a7907f7da",
+        "name": "Alexander_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 57,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix 3",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where Aftershocks from Earthquake were not dealing damage.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where Ravenous Swarm would occasionally disable itself when the player moved too far away from a swarm.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where the Commander spoils of war window would not close once you have collected all the items.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fix castle faction influence auto navigation in Atlas.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where party members were not able to exit Conqueror missions during the preparation phase.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where players could become locked in the boss arena of Ogham Prison if they killed the boss entirely from a distance.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 7 instance crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 8 client crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 2591,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix 3",
+      "type": "patch_notes",
+      "createTime": "2026-12-12T04:37:07+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "3c35bde4-bc83-4e3d-a78d-bcec8055cb0a",
+        "name": "Stacey_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 33,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix 2",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed a bug where New Recruit notifications for Conquerors League could also appear in Standard and Early Access Leagues.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed an issue where locking any of your Weapons would display an unusable third Weapon Set.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 6 instance crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 2 client crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 2301,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix 2",
+      "type": "patch_notes",
+      "createTime": "2026-12-12T00:33:27+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "3c35bde4-bc83-4e3d-a78d-bcec8055cb0a",
+        "name": "Stacey_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 60,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 3,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "1.0.0 Hotfix",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 2 client crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Fixed 4 instance crashes.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            }
+          }
+        ]
+      },
+      "id": 1956,
+      "locale": "en_US",
+      "title": "1.0.0 Hotfix",
+      "type": "patch_notes",
+      "createTime": "2026-12-11T21:08:58+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    },
+    {
+      "author": {
+        "uuid": "3c35bde4-bc83-4e3d-a78d-bcec8055cb0a",
+        "name": "Stacey_GGG#0000",
+        "staff": true,
+        "avatar": "https://example.invalid/avatar.webp",
+        "customAvatar": false
+      },
+      "identityTheme": "staff",
+      "commentStatus": "open",
+      "commentCount": 962,
+      "content": {
+        "type": "doc",
+        "content": [
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 1,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "Content Update 1.0.0 — Path of Exile 2: Full Release",
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "attrs": {
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "With the launch of Full Release, character creation for the Early Access Leagues has closed. All of your characters and items obtained in Early Access can still be accessed, but we highly encourage you to take part in the new Conquerors of Wraeclast or Standard Leagues.",
+                "type": "text"
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "The Complete Six-Act Campaign",
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "The full release update adds Acts 5 and 6, the final chapters in the Path of Exile 2 storyline. Return to an Oriath ravaged by countless disasters, make your way through the horrors that await and put an end to the Twilight Order and the Beast once and for all!",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "There are 24 distinct areas to explore in Acts 5 and 6 combined",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "18 new Unique Bosses and over 20 new Champion Rare encounters.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Added over 120 new base item types with new art in the style of Act 5 and 6",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "The Interludes have been removed. Content from the interludes has been moved elsewhere in the game.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "For more information check out ",
+                        "type": "text"
+                      },
+                      {
+                        "text": "pathofexile2.com/fullrelease",
+                        "type": "text",
+                        "marks": [
+                          {
+                            "type": "link",
+                            "attrs": {
+                              "rel": "noopener noreferrer nofollow",
+                              "href": "https://pathofexile2.com/fullrelease",
+                              "class": null,
+                              "title": null,
+                              "target": "_blank"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "heading",
+            "attrs": {
+              "id": null,
+              "level": 2,
+              "textAlign": null
+            },
+            "content": [
+              {
+                "text": "Conquerors of Wraeclast League",
+                "type": "text",
+                "marks": [
+                  {
+                    "type": "bold"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "type": "bulletList",
+            "content": [
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "In the Conquerors of Wraeclast Challenge League, join Varric and his mercenaries and conquer Wraeclast!",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Explore the new endgame storyline and prevent the awakening of the ancient Blood Lord. Rescue new allies, locate enemy fortifications, deploy your troops on the battlefield, and lead your army to victory.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Build your ranks by recruiting skilled warriors to stand against the enemy army. Each unit has its own strengths and weaknesses, so choose your troops carefully. Once the battle begins, support your army by pushing into the enemy's back line and taking down their strongest fighters!",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "In each area throughout the campaign you will find small caches of supplies. Kill the monsters guarding them, grab them, and return to Varric to make your next battle plan.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "As you progress through the Campaign, you'll discover over 70 new points of interest, offering opportunities to recruit troops and take on unique missions.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "In the endgame, join Varric in establishing a stronghold for your growing army. Choose between three factions, each with its own style of fortress and unique troops to recruit.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Conquer castles to uncover their treasury rooms. Alongside piles of gold and useful items, you'll often find a new type of crafting material that lets you reforge your gear, replacing unwanted modifiers with random fractured modifiers which are then locked onto the item even when doing other crafts.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Conquerors of Wraeclast also introduces a new real-time endgame system that lets you delegate your Atlas progression to your own commanders.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Assign your commander with troops and Waystones, and they'll send their army to clear maps and collect the rewards.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "That's not all, there's also a new global feature available to everyone who has completed the endgame storyline.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "Team up with all the other players in your chosen faction to conquer Wraeclast! There are over 100 castles to siege across the league. Capture a castle from another faction to gain various benefits, including increased item rarity and access to special maps with rewarding modifiers. In addition, any castle held by your faction can serve as a launching point for exploring the Atlas.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "The new Conquerors of Wraeclast challenge league includes a new set of challenges in Path of Exile 2. Earn pieces of the Lordsworn Armour Set when you complete 2, 4, 6, and 8 challenges in Conquerors of Wraeclast. These challenge rewards are only obtainable in this league.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "From the 1st challenge onwards and for every challenge after that, you will receive pieces of the Conquerors of Wraeclast Totem decoration to display in your hideout. The Totem Pole permanently showcases how many of the Conquerors of Wraeclast challenges you completed during the league.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "With 1.0.0, there are Standard, Hardcore and Solo Self-Found variations of the Conquerors of Wraeclast challenge league available. They have the same core mechanics and items, and you can create private league versions of these leagues.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "listItem",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "attrs": {
+                      "textAlign": null
+                    },
+                    "content": [
+                      {
+                        "text": "The Hardcore variations of Conquerors of Wraeclast are parented to their Standard Conquerors of Wraeclast equivalent, meaning if you die in Hardcore Conquerors of Wraeclast you can continue on in the Standard Conquerors of Wraeclast League.",
+                        "type": "text"
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "id": 683,
+      "locale": "en_US",
+      "title": "Content Update 1.0.0 — Path of Exile 2: Full Release",
+      "type": "patch_notes",
+      "createTime": "2026-12-08T01:14:23+00:00",
+      "pinned": false,
+      "slug": null,
+      "votable": false,
+      "tags": [
+        {
+          "drillDownTags": [],
+          "id": "patch-notes",
+          "title": "Patch Notes",
+          "description": "Patch notes for Path of Exile 2 updates",
+          "colour": null
+        }
+      ],
+      "relatedLanguages": [],
+      "voteCount": 0
+    }
+  ],
+  "meta": {
+    "pagination": {
+      "count": 8,
+      "total": 8,
+      "currentPage": 1,
+      "perPage": 40,
+      "totalPages": 1
+    }
+  }
+}
