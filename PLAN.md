@@ -66,12 +66,12 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 
 ## Phase 2 — Patch impact
 
-- [ ] **P2.1** `poe-sources`: patch-notes and hotfix fetcher for the PoE 2 forum and news, deduped by URL and content hash — Done when: it finds the last three patch posts and doesn't re-fetch unchanged ones.
-- [ ] **P2.2** Section splitter with a parse report (sections read, sections failed) — Done when: running it on the last major patch gives a parse report that accounts for every section.
+- [ ] **P2.1** `poe-sources`: patch-notes and hotfix fetcher using the pathofexile2.com community posts JSON API (`/internal-api/community/posts?sort=new&tags[]=patch-notes`, then `/posts/{id}`), deduped by post id and content hash, behind a trait, failing loudly on an unexpected response shape — Done when: it finds the last three patch posts and doesn't re-fetch unchanged ones.
+- [ ] **P2.2** Section splitter over the post's ProseMirror document (headings → sections, list items → change lines), with a parse report (sections read, nodes skipped) — Done when: running it on the last major patch gives a parse report that accounts for every section.
 - [ ] **P2.3** Change extraction with Haiku structured output into `PatchChange` — Done when: a hand-labelled sample of 30 lines extracts with ≥90% correct entity and direction.
 - [ ] **P2.4** Match changes to each active character's entities, then write impact notes with Sonnet — Done when: a known nerf to a gem in a fixture build is flagged for that build only.
 - [ ] **P2.5** Discord webhook notifier: one message per patch with per-character impact and the parse report — Done when: a test patch posts to the dedicated channel.
-- [ ] **P2.6** Scheduler: poll every 30 min and run the pipeline on new posts — Done when: it runs for 24h on Wraeclast with no duplicate notifications.
+- [ ] **P2.6** Scheduler: check once every 24h, plus an on-demand trigger (authenticated server endpoint), and run the pipeline on new posts — Done when: two daily runs and one on-demand run on Wraeclast produce no duplicate notifications.
 - [ ] **P2.7** (if P0.5 succeeds) Before/after PoB diff on PoB version bumps, added to impact notes — Done when: an impact note includes a numeric DPS/EHP change.
 - [ ] **P2.8** MCP tool `get_patch_changes(character?)` and asking about it in chat — Done when: "how did the last patch affect me?" answers from stored notes.
 
