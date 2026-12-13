@@ -46,7 +46,7 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 - [ ] **P0.2** Set up Bedrock access: an IAM user/role per host with only `bedrock:InvokeModel*` on the chosen Sonnet and Haiku inference profiles in ap-southeast-2, plus an AWS Budgets alert — Done when: a CLI call from each host succeeds and a call to a different model is denied.
 - [ ] **P0.3** Spike: Strands Rust agent with one `#[tool]` streaming from Bedrock in a console app — Done when: a streamed answer calls the tool, with token metrics logged.
 - [ ] **P0.4** Spike: GPUI window on Windows with a chat input and a streaming, markdown-rendered reply from the P0.3 agent — Done when: a multi-turn chat works without UI freezes.
-- [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and in a Linux container — Done when: the numbers match the PoB2 GUI for the Essence Drain/Contagion build on both platforms, or the Linux path is documented as not viable.
+- [ ] **P0.5** Spike: headless PoB2 calc. Load a PoB2 build XML, swap one item, and read DPS/EHP/resistances — on Windows (local PoB install) and on Linux in a spike container on Wraeclast, deployed through Dokploy or as a one-off `docker run` on the host — Done when: the numbers match the PoB2 GUI for the Essence Drain/Contagion build on both platforms, or the Linux path is documented as not viable.
 - [ ] **P0.6** Spike: a GPUI transparent, always-on-top, click-through window over the game — Done when: it is shown to work or not; the result decides whether the overlay stays deferred.
 - [ ] **P0.7** Write up spike results and update [[poe-agent]] decisions — Done when: each spike has a go/no-go note and the open questions are updated.
 
@@ -55,7 +55,7 @@ Task format: `- [ ] **ID** Title — Done when: <check>`
 - [ ] **P1.1** `poe-core`: `Game`, `League`, `Character`, `BuildSnapshot` and item/mod types with serde — Done when: unit tests round-trip each type.
 - [ ] **P1.2** `pob`: decode a PoB code (URL-safe base64 → zlib → XML) and parse stats, skills and gear — Done when: tests pass against fixtures, including the Lich and the Disciple of Varashta builds.
 - [ ] **P1.3** `pob`: extract entities (gems, supports, keystones, notables, ascendancy nodes, uniques, key mod families) — Done when: fixture builds produce the expected entity sets.
-- [ ] **P1.4** Server skeleton: axum, Postgres via sqlx migrations, health endpoint, bearer-token auth, `docker-compose.yml` in the repo — Done when: `docker compose up` passes the health check locally.
+- [ ] **P1.4** Server skeleton: axum, Postgres via sqlx migrations, health endpoint, bearer-token auth, `docker-compose.yml` in the repo for Dokploy — Done when: the server runs locally with `cargo run` against Postgres on Wraeclast, migrations apply, and the health check passes. (The Dokploy deploy is P1.8.)
 - [ ] **P1.5** Server: character and snapshot CRUD with versioned snapshots — Done when: integration tests create a character, add two snapshots, and diff them.
 - [ ] **P1.6** Server: MCP endpoint (rmcp) exposing `list_characters`, `get_character`, `get_snapshot`, `diff_snapshots` — Done when: an MCP client lists and calls these tools.
 - [ ] **P1.7** CI: build and push the server image to GHCR on `main` — Done when: the image is in GHCR with the commit SHA tag.
