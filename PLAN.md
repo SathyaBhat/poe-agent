@@ -1,7 +1,7 @@
 ---
 title: PoE Agent — implementation plan
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 type: concept
 tags: [gaming, engineering, planning]
 sources: []
@@ -38,19 +38,22 @@ Every task below is a todo item. The coding agent owns its status and must keep 
 
 Task format: `- [ ] **ID** Title — Done when: <check>`
 
-## Current track: patch agent first
+## Current track: Windows client
 
-Decided 2026-12-13: ship the patch-impact pipeline before the desktop app. Revised 2026-12-13: the patch agent always produces a summary of the changes, and adds impact notes for whatever builds are defined, which may be none. No character is hard-coded. Work the tasks in this order; the rest of each phase waits.
+Decided 2026-12-14: build the Windows desktop client next, showing patch news with its summary, then add build analysis on the client and server. The patch-agent track is paused after P2.9; P2.5 (Discord) waits. Work the tasks in this order; the rest of each phase waits.
 
-1. **P2.1**, **P2.2**: fetch and split patch notes. Done.
-2. **P0.2**, **P0.3**: Bedrock access and a Strands agent. Done.
-3. **P2.3**, **P2.9**: extract changes and write the patch summary. Needs no builds.
-4. **P2.5**: Discord notifier posting the summary (needs the webhook URL).
-5. **P1.4**, **P1.7**, **P1.8**, **P2.6**: server, image, Dokploy deploy, and daily plus on-demand runs. Patch summaries go live here, before any build exists.
-6. **P1.1**, **P1.2**, **P1.3**, **P1.5**, **P1.12**: optional builds: domain types, PoB decode, entity extraction, snapshots, and adding a build from a pasted PoB code.
-7. **P2.4**: impact notes for each defined build, added to the summary.
+1. **P0.4**: GPUI window spike on Windows.
+2. **P1.13**: patch news list and summary view in the client.
+3. **P1.1**, **P1.2**, **P1.3**: domain types, PoB decode and entity extraction (needs PoB codes for fixtures).
+4. **P1.4**, **P1.5**, **P1.12**: server on Wraeclast Postgres, snapshots, and adding a build from a pasted PoB code.
+5. **P1.9**: client builds-folder watcher and pasted PoB codes.
+6. **P2.4**: impact notes for each defined build, shown with the patch summary.
 
-Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless PoB (P0.5, P2.7) and the MCP tools (P1.6, P2.8).
+Open question for the start of this track: before the server exists, the client gets patch summaries by running the pipeline itself (fetch, split, extract, summarise, cached on disk). It reads them behind a trait so it can switch to the server later. Confirm with Sathya.
+
+### Paused track: patch agent first
+
+Decided 2026-12-13, paused 2026-12-14 after P2.9. Remaining order: P2.5 (Discord, needs the webhook URL); P1.4, P1.7, P1.8, P2.6 (server, image, deploy, daily and on-demand runs); builds; P2.4.
 
 ---
 
@@ -78,6 +81,7 @@ Not needed for this track: the desktop app (P0.4, P0.6, P1.9 to P1.11), headless
 - [ ] **P1.10** Desktop: chat UI on the GPUI spike, with the orchestrator connected to the server's MCP tools and one Strands session per character — Done when: asking to summarise a tracked build returns stats read from its latest snapshot.
 - [ ] **P1.11** Desktop: character list and switching, with active/retired status — Done when: switching characters changes the chat session and its context.
 - [ ] **P1.12** Server: authenticated endpoint that adds or updates a character from a pasted PoB code and stores a snapshot — Done when: posting a PoB code creates the character and a snapshot with its entities.
+- [ ] **P1.13** Desktop: patch news view listing recent patch posts, newest first, with each post's summary (areas, buffs, nerfs, reworks, fixes, `[L<n>]` links to raw lines) and parse report, cached so reopening the app doesn't call the model again — Done when: the client lists the 1.0.0 hotfix posts and opening one shows its full summary with every line covered.
 
 ## Phase 2 — Patch impact
 
