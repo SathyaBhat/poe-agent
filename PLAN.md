@@ -38,22 +38,25 @@ Every task below is a todo item. The coding agent owns its status and must keep 
 
 Task format: `- [ ] **ID** Title — Done when: <check>`
 
-## Current track: Windows client
+## Current track: patch-notes server
 
-Decided 2026-12-14: build the Windows desktop client next, showing patch news with its summary, then add build analysis on the client and server. The patch-agent track is paused after P2.9; P2.5 (Discord) waits. Work the tasks in this order; the rest of each phase waits.
+Decided 2026-12-14, after P0.4: build the server for patch notes now. The server runs the patch pipeline and stores the results, and the client reads patch news from the server instead of running the pipeline itself. Work the tasks in this order; the rest of each phase waits.
 
-1. **P0.4**: GPUI window spike on Windows.
-2. **P1.13**: patch news list and summary view in the client.
-3. **P1.1**, **P1.2**, **P1.3**: domain types, PoB decode and entity extraction (needs PoB codes for fixtures).
-4. **P1.4**, **P1.5**, **P1.12**: server on Wraeclast Postgres, snapshots, and adding a build from a pasted PoB code.
-5. **P1.9**: client builds-folder watcher and pasted PoB codes.
-6. **P2.4**: impact notes for each defined build, shown with the patch summary.
+1. **P1.4**: server skeleton on Wraeclast Postgres (ask Sathya to approve the dedicated Postgres first).
+2. **P2.10**: server runs the patch pipeline, stores posts and summaries, and serves them over authenticated endpoints.
+3. **P2.6**: daily check and on-demand trigger.
+4. **P1.7**, **P1.8**: server image in GHCR and the Dokploy deploy on Wraeclast (needs the network path and a `DOKPLOY_API_KEY`).
+5. **P1.13**: patch news view in the client, reading from the server.
 
-Open question for the start of this track: before the server exists, the client gets patch summaries by running the pipeline itself (fetch, split, extract, summarise, cached on disk). It reads them behind a trait so it can switch to the server later. Confirm with Sathya.
+After this track: builds (P1.1 to P1.3, P1.5, P1.12, P1.9), then P2.4. P2.5 (Discord) still waits for the webhook URL.
+
+### Paused track: Windows client
+
+Decided 2026-12-14, paused the same day after P0.4. Its remaining tasks moved into the current track above.
 
 ### Paused track: patch agent first
 
-Decided 2026-12-13, paused 2026-12-14 after P2.9. Remaining order: P2.5 (Discord, needs the webhook URL); P1.4, P1.7, P1.8, P2.6 (server, image, deploy, daily and on-demand runs); builds; P2.4.
+Decided 2026-12-13, paused 2026-12-14 after P2.9. Its server tasks are now in the current track.
 
 ---
 
@@ -81,7 +84,7 @@ Decided 2026-12-13, paused 2026-12-14 after P2.9. Remaining order: P2.5 (Discord
 - [ ] **P1.10** Desktop: chat UI on the GPUI spike, with the orchestrator connected to the server's MCP tools and one Strands session per character — Done when: asking to summarise a tracked build returns stats read from its latest snapshot.
 - [ ] **P1.11** Desktop: character list and switching, with active/retired status — Done when: switching characters changes the chat session and its context.
 - [ ] **P1.12** Server: authenticated endpoint that adds or updates a character from a pasted PoB code and stores a snapshot — Done when: posting a PoB code creates the character and a snapshot with its entities.
-- [ ] **P1.13** Desktop: patch news view listing recent patch posts, newest first, with each post's summary (areas, buffs, nerfs, reworks, fixes, `[L<n>]` links to raw lines) and parse report, cached so reopening the app doesn't call the model again — Done when: the client lists the 1.0.0 hotfix posts and opening one shows its full summary with every line covered.
+- [ ] **P1.13** Desktop: patch news view listing recent patch posts, newest first, with each post's summary (areas, buffs, nerfs, reworks, fixes, `[L<n>]` links to raw lines) and parse report, read from the server so the client never calls the model for patch notes (changed 2026-12-14 from a client-side cache) — Done when: the client lists the 1.0.0 hotfix posts and opening one shows its full summary with every line covered.
 
 ## Phase 2 — Patch impact
 
@@ -94,6 +97,8 @@ Decided 2026-12-13, paused 2026-12-14 after P2.9. Remaining order: P2.5 (Discord
 - [ ] **P2.7** (if P0.5 succeeds) Before/after PoB diff on PoB version bumps, added to impact notes — Done when: an impact note includes a numeric DPS/EHP change.
 - [ ] **P2.8** MCP tool `get_patch_changes(character?)` and asking about it in chat — Done when: "how did the last patch affect me?" answers from stored notes.
 - [x] **P2.9** Patch summary: group the extracted changes by area (skills, supports, ascendancies, items, mechanics), with buffs, nerfs and reworks called out, and include the parse report. It needs no builds — Done when: the summaries of the eight 1.0.0 hotfix posts cover every section the parse report read, and each listed change links back to its raw line. (Changed 2026-12-14 from the 1.0.0 notes, which are too large to run routinely.) ✅ 2026-12-14 — 52d33a7, CI run 49246916659; live run on the eight 1.0.0 hotfix posts: 33 of 33 lines summarised, every section covered, each item tagged with its line number and listed with its raw line; about 14 s for all eight posts with Haiku at low effort
+
+- [ ] **P2.10** Server: run the patch pipeline (fetch, split, extract, summarise) and store each post, its changes, its summary and its parse report in Postgres, keyed by post id and content hash so unchanged posts aren't re-extracted. Authenticated endpoints list posts newest first and return one post's summary — Done when: after a run on the 1.0.0 hotfix posts, the list endpoint returns them, each summary covers every line, and a second run makes no model calls.
 
 ## Phase 3 — Market and loot filter
 
