@@ -9,6 +9,11 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+agent = { path = "../../crates/agent" }
+gpui-kit = "=0.13.0"
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter", "fmt", "ansi"] }
 
 [lints]
 workspace = true
