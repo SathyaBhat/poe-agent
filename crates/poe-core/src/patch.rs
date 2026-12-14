@@ -81,6 +81,8 @@ pub enum Direction {
 /// One change line, classified.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PatchChange {
+    /// Position of the line among the post's change lines, in document order, starting at 0.
+    pub line: usize,
     /// Heading path of the section the line is in.
     pub section_path: Vec<String>,
     /// Text of the enclosing bullets, outermost first.
@@ -101,6 +103,7 @@ mod tests {
     #[test]
     fn patch_change_round_trips() {
         let change = PatchChange {
+            line: 12,
             section_path: vec!["Skill Changes".into(), "Elemental Skill Changes".into()],
             parents: vec![],
             raw_line: "Comet: Now has 2.4 seconds Base Cast Time (previously 1 second).".into(),

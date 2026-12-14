@@ -10,7 +10,9 @@
 #![allow(clippy::print_stdout, clippy::print_stderr, reason = "a console tool")]
 
 use agent::bedrock::{self, ModelChoice};
-use agent::patch_extract::{DEFAULT_BATCH_SIZE, StrandsClassifier, extract, lines_of};
+use agent::patch_extract::{
+    EXTRACTION_EFFORT, ExtractOptions, StrandsClassifier, extract, lines_of,
+};
 
 #[tokio::main]
 async fn main() {
@@ -50,9 +52,9 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     let config = bedrock::sdk_config(bedrock::PROFILE, bedrock::REGION).await;
-    let model = bedrock::model(ModelChoice::Haiku, config, 16_000);
-    let mut classifier = StrandsClassifier::new(model)?;
-    let out = extract(&mut classifier, &lines, DEFAULT_BATCH_SIZE).await;
+    let model = bedrock::model_with_effort(ModelChoice::Haiku, config, 16_000, EXTRACTION_EFFORT);
+    let classifier = StrandsClassifier::new(model);
+    let out = extract(&classifier, &lines, ExtractOptions::default()).await;
 
     let u = out.report.usage;
     tracing::info!(

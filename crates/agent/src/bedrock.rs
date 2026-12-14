@@ -63,11 +63,66 @@ pub async fn sdk_config(profile: &str, region: &str) -> SdkConfig {
     loaded.into_builder().service_config(filtered).build()
 }
 
-/// A Bedrock model on `sdk_config`, with prompt caching on.
+/// How much the model reasons before answering. Haiku 5.5 defaults to medium.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effort {
+    Low,
+    Medium,
+    High,
+}
+
+impl Effort {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Low => "low",
+            Self::Medium => "medium",
+            Self::High => "high",
+        }
+    }
+}
+
+impl std::str::FromStr for Effort {
+    type Err = String;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "low" => Ok(Self::Low),
+            "medium" => Ok(Self::Medium),
+            "high" => Ok(Self::High),
+            other => Err(format!(
+                "unknown effort {other:?}, expected low, medium or high"
+            )),
+        }
+    }
+}
+
+/// A Bedrock model on `sdk_config`, with prompt caching on and the model's default effort.
 pub fn model(choice: ModelChoice, sdk_config: SdkConfig, max_tokens: u64) -> BedrockModel {
+    build(choice, sdk_config, max_tokens, None)
+}
+
+/// Like [`model`], at a set reasoning effort.
+pub fn model_with_effort(
+    choice: ModelChoice,
+    sdk_config: SdkConfig,
+    max_tokens: u64,
+    effort: Effort,
+) -> BedrockModel {
+    build(choice, sdk_config, max_tokens, Some(effort))
+}
+
+fn build(
+    choice: ModelChoice,
+    sdk_config: SdkConfig,
+    max_tokens: u64,
+    effort: Option<Effort>,
+) -> BedrockModel {
+    let fields =
+        effort.map(|effort| serde_json::json!({"output_config": {"effort": effort.as_str()}}));
     BedrockModel::builder()
         .model_id(choice.model_id())
         .max_tokens(max_tokens)
+        .maybe_additional_request_fields(fields)
         .maybe_region(sdk_config.region().map(ToString::to_string))
         .sdk_config(sdk_config)
         .cache_config(CacheConfig::default())

@@ -8,16 +8,39 @@
 use std::collections::HashMap;
 
 use async_trait::async_trait;
+use futures::StreamExt;
+use futures::stream;
 use poe_core::patch::{ChangeKind, Direction, Entity, PatchChange};
 use poe_sources::patch_sections::Section;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use strands::{Agent, InvokeOptions, ModelSource};
+use strands::models::bedrock::BedrockModel;
+use strands::{Agent, InvokeOptions};
 
 use crate::{AgentError, TokenUsage};
 
 /// Lines per model call.
-pub const DEFAULT_BATCH_SIZE: usize = 40;
+pub const DEFAULT_BATCH_SIZE: usize = 25;
+/// Reasoning effort for extraction.
+pub const EXTRACTION_EFFORT: crate::bedrock::Effort = crate::bedrock::Effort::Low;
+/// Model calls in flight at once.
+pub const DEFAULT_CONCURRENCY: usize = 6;
+
+/// How to split the work into model calls.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExtractOptions {
+    pub batch_size: usize,
+    pub concurrency: usize,
+}
+
+impl Default for ExtractOptions {
+    fn default() -> Self {
+        Self {
+            batch_size: DEFAULT_BATCH_SIZE,
+            concurrency: DEFAULT_CONCURRENCY,
+        }
+    }
+}
 
 /// A change line to classify, with its context.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,9 +60,9 @@ pub struct LineClassification {
     /// Named entities the line changes. Empty when it names none.
     pub entities: Vec<Entity>,
     pub kind: ChangeKind,
-    /// Before choosing the direction: each value or behaviour that changed, as `old -> new`, and
-    /// whether that part is better or worse for a player using the entity. Short, one item per
-    /// part.
+    /// Before choosing the direction: one terse item per changed value or behaviour, at most 8
+    /// words each, as `old -> new: better` or `old -> new: worse`, such as `20% -> 30%: better`.
+    /// Empty when nothing is compared, as for new content or renames.
     pub comparison: Vec<String>,
     pub direction: Direction,
     /// One sentence restating the change, keeping the numbers from the line.
@@ -54,10 +77,12 @@ pub struct ClassifiedBatch {
 }
 
 /// Classifies a batch of lines. Implemented on Strands by [`StrandsClassifier`].
+///
+/// `classify` takes `&self` so batches can run concurrently.
 #[async_trait]
-pub trait ChangeClassifier: Send {
+pub trait ChangeClassifier: Send + Sync {
     async fn classify(
-        &mut self,
+        &self,
         lines: &[LineInput],
     ) -> Result<(ClassifiedBatch, TokenUsage), AgentError>;
 }
@@ -125,15 +150,17 @@ pub fn lines_of(sections: &[Section]) -> Vec<LineInput> {
         .collect()
 }
 
-/// Classifies `lines` in batches of `batch_size`, retrying lines that are missing once.
+/// Classifies `lines` in batches, up to `options.concurrency` at once, then retries lines that
+/// are missing once.
 ///
 /// Line ids must be unique. Never fails: failed calls and missing lines go in the report.
 pub async fn extract(
-    classifier: &mut dyn ChangeClassifier,
+    classifier: &dyn ChangeClassifier,
     lines: &[LineInput],
-    batch_size: usize,
+    options: ExtractOptions,
 ) -> Extraction {
-    let batch_size = batch_size.max(1);
+    let batch_size = options.batch_size.max(1);
+    let concurrency = options.concurrency.max(1);
     let mut report = ExtractionReport {
         lines_in: lines.len(),
         ..ExtractionReport::default()
@@ -142,22 +169,31 @@ pub async fn extract(
     let mut results: HashMap<usize, LineClassification> = HashMap::new();
     let mut last_error: HashMap<usize, String> = HashMap::new();
 
-    let mut pending: Vec<&LineInput> = lines.iter().collect();
+    let mut pending: Vec<LineInput> = lines.to_vec();
     for _attempt in 0..2 {
-        for batch in pending.chunks(batch_size) {
-            let batch: Vec<LineInput> = batch.iter().map(|&line| line.clone()).collect();
-            report.model_calls += 1;
-            match classifier.classify(&batch).await {
+        let batches: Vec<Vec<LineInput>> = pending.chunks(batch_size).map(<[_]>::to_vec).collect();
+        report.model_calls += batches.len();
+        // `buffered` keeps batch order, so results are applied deterministically.
+        let mut outcomes = stream::iter(batches)
+            .map(|batch| async move {
+                let outcome = classifier.classify(&batch).await;
+                (batch, outcome)
+            })
+            .buffered(concurrency);
+        while let Some((batch, outcome)) = outcomes.next().await {
+            match outcome {
                 Ok((output, usage)) => {
                     add_usage(&mut report.usage, usage);
+                    let ids: Vec<usize> = batch.iter().map(|line| line.id).collect();
                     for line in output.lines {
-                        if by_id.contains_key(&line.id) && !results.contains_key(&line.id) {
-                            results.insert(line.id, line);
+                        // Only accept ids that were in this batch.
+                        if ids.contains(&line.id) && by_id.contains_key(&line.id) {
+                            results.entry(line.id).or_insert(line);
                         }
                     }
-                    for line in &batch {
+                    for id in ids {
                         last_error
-                            .entry(line.id)
+                            .entry(id)
                             .or_insert_with(|| "not in the model output".to_owned());
                     }
                 }
@@ -220,6 +256,7 @@ fn to_change(
         }
     }
     PatchChange {
+        line: line.id,
         section_path: line.section_path.clone(),
         parents: line.parents.clone(),
         raw_line: line.text.clone(),
@@ -273,38 +310,39 @@ part is worse it is a nerf, however many parts there are.
 - summary: one plain sentence restating the change with its numbers. Don't add facts that are not \
 in the line.";
 
-/// [`ChangeClassifier`] on a Strands agent. Each batch starts a fresh conversation.
+/// [`ChangeClassifier`] on Strands. Each batch runs on a fresh agent, so batches don't share a
+/// conversation and can run concurrently; clones of the model share one AWS client.
 pub struct StrandsClassifier {
-    agent: Agent,
+    model: BedrockModel,
 }
 
 impl StrandsClassifier {
-    pub fn new(model: impl Into<ModelSource>) -> Result<Self, AgentError> {
-        let agent = Agent::builder()
-            .model(model)
-            .system_prompt(SYSTEM_PROMPT)
-            .printer(false)
-            .build()?;
-        Ok(Self { agent })
+    pub fn new(model: BedrockModel) -> Self {
+        Self { model }
     }
 }
 
 #[async_trait]
 impl ChangeClassifier for StrandsClassifier {
     async fn classify(
-        &mut self,
+        &self,
         lines: &[LineInput],
     ) -> Result<(ClassifiedBatch, TokenUsage), AgentError> {
-        self.agent.messages_mut().clear();
-        let result = self
-            .agent
+        let mut agent = Agent::builder()
+            .model(self.model.clone())
+            .system_prompt(SYSTEM_PROMPT)
+            .printer(false)
+            .build()?;
+        let result = agent
             .invoke_with(
                 render(lines),
                 InvokeOptions::default().structured_output_schema::<ClassifiedBatch>(),
             )
             .await?;
         let batch = result.structured_output::<ClassifiedBatch>()?;
-        Ok((batch, crate::strands_agent::usage_of(&result)))
+        let usage = crate::strands_agent::usage_of(&result);
+        agent.shutdown().await?;
+        Ok((batch, usage))
     }
 }
 
@@ -363,18 +401,30 @@ mod tests {
 
     /// Answers from a script and records the ids of each batch.
     struct Scripted {
-        answer: Answer,
-        batches: Vec<Vec<usize>>,
+        answer: std::sync::Mutex<Answer>,
+        batches: std::sync::Mutex<Vec<Vec<usize>>>,
+    }
+
+    impl Scripted {
+        fn new(answer: Answer) -> Self {
+            Self {
+                answer: std::sync::Mutex::new(answer),
+                batches: std::sync::Mutex::default(),
+            }
+        }
     }
 
     #[async_trait]
     impl ChangeClassifier for Scripted {
         async fn classify(
-            &mut self,
+            &self,
             lines: &[LineInput],
         ) -> Result<(ClassifiedBatch, TokenUsage), AgentError> {
-            self.batches.push(lines.iter().map(|l| l.id).collect());
-            let lines = (self.answer)(lines)?;
+            self.batches
+                .lock()
+                .unwrap()
+                .push(lines.iter().map(|l| l.id).collect());
+            let lines = (self.answer.lock().unwrap())(lines)?;
             let usage = TokenUsage {
                 input: 10,
                 output: 5,
@@ -390,28 +440,31 @@ mod tests {
         let lines: Vec<LineInput> = (0..5)
             .map(|id| line(id, &format!("Skill{id}: more damage")))
             .collect();
-        let mut classifier = Scripted {
-            // Line 3 is skipped on the first pass and line 4 always.
-            answer: Box::new({
-                let mut calls = 0;
-                move |batch| {
-                    calls += 1;
-                    Ok(batch
-                        .iter()
-                        .filter(|l| l.id != 4 && (l.id != 3 || calls > 2))
-                        .map(|l| classified(l.id, &format!("Skill{}", l.id)))
-                        .collect())
-                }
-            }),
-            batches: vec![],
+        // Line 3 is skipped in its first batch ([2, 3]) and found in the retry; line 4 never.
+        // The model also answers for line 0 in a batch that doesn't hold it, which is ignored.
+        let classifier = Scripted::new(Box::new(|batch| {
+            let first_pass = batch.first().map(|l| l.id) == Some(2);
+            let mut out: Vec<_> = batch
+                .iter()
+                .filter(|l| l.id != 4 && !(l.id == 3 && first_pass))
+                .map(|l| classified(l.id, &format!("Skill{}", l.id)))
+                .collect();
+            if first_pass {
+                out.push(classified(0, "Wrong"));
+            }
+            Ok(out)
+        }));
+        let options = ExtractOptions {
+            batch_size: 2,
+            concurrency: 3,
         };
 
-        let out = extract(&mut classifier, &lines, 2).await;
+        let out = extract(&classifier, &lines, options).await;
 
-        assert_eq!(
-            classifier.batches,
-            [vec![0, 1], vec![2, 3], vec![4], vec![3, 4]]
-        );
+        let mut batches = classifier.batches.lock().unwrap().clone();
+        batches.sort();
+        assert_eq!(batches, [vec![0, 1], vec![2, 3], vec![3, 4], vec![4]]);
+        assert_eq!(out.changes[0].entities[0].name, "Skill0");
         assert_eq!(out.changes.len(), 4);
         assert_eq!(out.changes[3].raw_line, "Skill3: more damage");
         assert_eq!(out.report.classified, 4);
@@ -425,11 +478,8 @@ mod tests {
     #[tokio::test]
     async fn failed_calls_are_reported_with_their_error() {
         let lines = vec![line(0, "Comet: slower")];
-        let mut classifier = Scripted {
-            answer: Box::new(|_| Err(AgentError::NoResult)),
-            batches: vec![],
-        };
-        let out = extract(&mut classifier, &lines, 10).await;
+        let classifier = Scripted::new(Box::new(|_| Err(AgentError::NoResult)));
+        let out = extract(&classifier, &lines, ExtractOptions::default()).await;
         assert!(out.changes.is_empty());
         assert_eq!(out.report.errors.len(), 2);
         assert_eq!(
@@ -442,22 +492,19 @@ mod tests {
     async fn drops_entities_not_in_the_line_or_its_context() {
         let mut input = line(0, "Now has 20% more Area of Effect.");
         input.parents = vec!["Reworked Unique item: Ruzhan’s Fang.".into()];
-        let mut classifier = Scripted {
-            answer: Box::new(|_| {
-                let mut c = classified(0, "Ruzhan's Fang:");
-                c.entities.push(Entity {
-                    name: "Fireball".into(),
-                    kind: EntityKind::Skill,
-                });
-                c.entities.push(Entity {
-                    name: "Skill Changes".into(),
-                    kind: EntityKind::Other,
-                });
-                Ok(vec![c])
-            }),
-            batches: vec![],
-        };
-        let out = extract(&mut classifier, &[input], 10).await;
+        let classifier = Scripted::new(Box::new(|_| {
+            let mut c = classified(0, "Ruzhan's Fang:");
+            c.entities.push(Entity {
+                name: "Fireball".into(),
+                kind: EntityKind::Skill,
+            });
+            c.entities.push(Entity {
+                name: "Skill Changes".into(),
+                kind: EntityKind::Other,
+            });
+            Ok(vec![c])
+        }));
+        let out = extract(&classifier, &[input], ExtractOptions::default()).await;
         let names: Vec<&str> = out.changes[0]
             .entities
             .iter()

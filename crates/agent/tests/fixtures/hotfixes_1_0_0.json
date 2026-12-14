@@ -1,0 +1,855 @@
+[
+ {
+  "id": 6360,
+  "title": "1.0.0 Hotfix 8",
+  "createTime": "2026-12-13T23:36:28+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 8",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed an instance crash related to equipping Pale Sovereign's Demand Unique Diamond.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed an instance crash.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 4505,
+  "title": "1.0.0 Hotfix 7",
+  "createTime": "2026-12-13T03:16:09+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 7",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Gemling Mage's \"Lightning Slam\" skill now deals 75% less Damage.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where some higher tier modifiers on Prospero's Coins were unable to generate.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a client crash.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 2 instance crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 4349,
+  "title": "1.0.0 Hotfix 6",
+  "createTime": "2026-12-13T01:06:54+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 6",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where Ailith was not granting you the power to burn down Breach Hive walls.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where Vandros' icon was missing on the Atlas UI",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a login failure on the Path of Exile 2 Epic client.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 3 instance crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "You will need to restart your client to receive the client fixes in this hotfix.",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 2941,
+  "title": "1.0.0 Hotfix 5",
+  "createTime": "2026-12-12T08:31:08+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 5",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where some skills in the Lumerius and end of Act 6 boss fight could not be Dodge Rolled.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Igniferis now once again recovers 1 Life for every 0.2 Life Recovery per second from Regeneration every 4 seconds. This, as originally patch noted was intended to be 4 Life every 0.5 seconds, but was actually 4 Life every 0.2 seconds. This is a temporary change until we can correct both values.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 2895,
+  "title": "1.0.0 Hotfix 4",
+  "createTime": "2026-12-12T08:01:19+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 4",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Reduced the damage Lumerius deals with a number of his abilities in phase 2.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Shroud is temporarily not able to kill enemies with Hits, and cannot inflict damaging ailments.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where Master at Arms ascendancy couldn't unallocate Manifold Master.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a Bug where Titan's Hulking Form was increasing the effect of Campaign Character Bonuses.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where the War Spoils in Kinfolk Bestiary could be empty.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where Spectral Fire from Fairgraves' Curse Artillery Bow could Ignite.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a client crash",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 2591,
+  "title": "1.0.0 Hotfix 3",
+  "createTime": "2026-12-12T04:37:07+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 3",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where Aftershocks from Earthquake were not dealing damage.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where Ravenous Swarm would occasionally disable itself when the player moved too far away from a swarm.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where the Commander spoils of war window would not close once you have collected all the items.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fix castle faction influence auto navigation in Atlas.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where party members were not able to exit Conqueror missions during the preparation phase.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where players could become locked in the boss arena of Ogham Prison if they killed the boss entirely from a distance.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 7 instance crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 8 client crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 2301,
+  "title": "1.0.0 Hotfix 2",
+  "createTime": "2026-12-12T00:33:27+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 2,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix 2",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed a bug where New Recruit notifications for Conquerors League could also appear in Standard and Early Access Leagues.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed an issue where locking any of your Weapons would display an unusable third Weapon Set.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 6 instance crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 2 client crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ },
+ {
+  "id": 1956,
+  "title": "1.0.0 Hotfix",
+  "createTime": "2026-12-11T21:08:58+00:00",
+  "content": {
+   "type": "doc",
+   "content": [
+    {
+     "type": "heading",
+     "attrs": {
+      "id": null,
+      "level": 3,
+      "textAlign": null
+     },
+     "content": [
+      {
+       "text": "1.0.0 Hotfix",
+       "type": "text"
+      }
+     ]
+    },
+    {
+     "type": "bulletList",
+     "content": [
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 2 client crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "type": "listItem",
+       "content": [
+        {
+         "type": "paragraph",
+         "attrs": {
+          "textAlign": null
+         },
+         "content": [
+          {
+           "text": "Fixed 4 instance crashes.",
+           "type": "text"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "attrs": {
+      "textAlign": null
+     }
+    }
+   ]
+  }
+ }
+]

@@ -8,7 +8,7 @@
 //! allowed) and the direction matches. The check passes at 90% or more.
 
 use agent::bedrock::{self, ModelChoice};
-use agent::patch_extract::{LineInput, StrandsClassifier, extract};
+use agent::patch_extract::{ExtractOptions, LineInput, StrandsClassifier, extract};
 use poe_core::patch::{Direction, PatchChange};
 use serde::Deserialize;
 
@@ -63,9 +63,16 @@ async fn haiku_extracts_labelled_lines() {
         .collect();
 
     let config = bedrock::sdk_config(bedrock::PROFILE, bedrock::REGION).await;
-    let model = bedrock::model(ModelChoice::Haiku, config, 8192);
-    let mut classifier = StrandsClassifier::new(model).unwrap();
-    let out = extract(&mut classifier, &lines, 30).await;
+    let effort = std::env::var("POE_EVAL_EFFORT")
+        .ok()
+        .map(|v| v.parse::<bedrock::Effort>().unwrap())
+        .unwrap_or(agent::patch_extract::EXTRACTION_EFFORT);
+    let model = bedrock::model_with_effort(ModelChoice::Haiku, config, 16_000, effort);
+    println!("effort {effort:?}");
+    let classifier = StrandsClassifier::new(model);
+    let started = std::time::Instant::now();
+    let out = extract(&classifier, &lines, ExtractOptions::default()).await;
+    let elapsed = started.elapsed();
     assert!(out.report.is_complete(), "{:#?}", out.report);
 
     let mut correct = 0;
@@ -91,7 +98,7 @@ async fn haiku_extracts_labelled_lines() {
     }
     let u = out.report.usage;
     println!(
-        "{correct}/30 correct; {} model calls; tokens in {} out {} cache read {} write {}; dropped {:?}",
+        "{correct}/30 correct in {elapsed:.1?}; {} model calls; tokens in {} out {} cache read {} write {}; dropped {:?}",
         out.report.model_calls,
         u.input,
         u.output,

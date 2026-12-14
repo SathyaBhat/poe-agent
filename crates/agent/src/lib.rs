@@ -5,6 +5,7 @@
 
 pub mod bedrock;
 pub mod patch_extract;
+pub mod patch_summary;
 mod strands_agent;
 pub mod tools;
 
