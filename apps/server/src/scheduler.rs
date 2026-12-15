@@ -1,4 +1,4 @@
-//! Daily patch-notes check.
+//! Scheduled patch-notes check, every 6 hours.
 //!
 //! The next check is due a full interval after the latest scheduled run recorded in
 //! `patch_runs`, so restarts and redeploys never add checks. A scheduled run that fails is still
@@ -16,7 +16,7 @@ use crate::PatchRunner;
 use crate::patches::{self, Trigger};
 
 /// How often the scheduler checks for new posts.
-pub const CHECK_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+pub const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 /// Wait before trying again when the database is unreachable or a manual run holds the lock.
 /// Neither case has called GGG's API.
 const RETRY_AFTER: Duration = Duration::from_secs(5 * 60);
@@ -86,7 +86,7 @@ mod tests {
         let last: DateTime<Utc> = "2026-12-15T08:00:00Z".parse().unwrap();
         assert_eq!(
             next_due(Some(last), now, CHECK_INTERVAL),
-            "2026-12-16T08:00:00Z".parse::<DateTime<Utc>>().unwrap()
+            "2026-12-15T14:00:00Z".parse::<DateTime<Utc>>().unwrap()
         );
         let old: DateTime<Utc> = "2026-12-01T00:00:00Z".parse().unwrap();
         assert!(next_due(Some(old), now, CHECK_INTERVAL) < now);

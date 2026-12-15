@@ -9,7 +9,7 @@
 //! - `POST /api/v1/patches/run?limit=N`: fetch the latest posts and process new or changed ones.
 //! - `GET /api/v1/patches/runs?limit=N`: recent scheduled and manual runs, newest first.
 //!
-//! [`scheduler`] runs the pipeline once every 24 hours.
+//! [`scheduler`] runs the pipeline once every 6 hours.
 
 pub mod auth;
 pub mod config;

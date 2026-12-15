@@ -371,7 +371,7 @@ async fn live_scheduler_and_manual_runs_queue_each_post_once() {
         tick(&pool, runner.as_ref(), CHECK_INTERVAL).await,
         Duration::ZERO
     );
-    // Next tick: not due for another 24 hours.
+    // Next tick: not due for another full interval.
     let wait = tick(&pool, runner.as_ref(), CHECK_INTERVAL).await;
     assert!(wait > CHECK_INTERVAL - Duration::from_secs(60), "{wait:?}");
 
@@ -385,8 +385,8 @@ async fn live_scheduler_and_manual_runs_queue_each_post_once() {
     let wait = tick(&pool, runner.as_ref(), CHECK_INTERVAL).await;
     assert!(wait > CHECK_INTERVAL - Duration::from_secs(60), "{wait:?}");
 
-    // A day later, the second scheduled run is due.
-    sqlx::query("UPDATE patch_runs SET started_at = started_at - interval '25 hours'")
+    // An interval later, the second scheduled run is due.
+    sqlx::query("UPDATE patch_runs SET started_at = started_at - interval '7 hours'")
         .execute(&pool)
         .await
         .unwrap();
