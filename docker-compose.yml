@@ -5,7 +5,8 @@
 #   API_TOKEN          bearer token for /api, at least 32 characters (e.g. `openssl rand -hex 32`)
 #
 # Postgres is only on the `db` network, which is internal: no host port, no outbound access, and
-# only the server can reach it. The server publishes no host port either; the Dokploy domain
+# only the server can reach it. The bridge gateway is isolated, so the host itself has no address
+# on that network and can't connect either. The server publishes no host port either; the Dokploy domain
 # and network path are set up in P1.8.
 
 services:
@@ -21,7 +22,9 @@ services:
     networks:
       - db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U poe_agent -d poe_agent"]
+      # TCP, not the Unix socket: during first-boot initdb the temporary server only listens on
+      # the socket, and the server would otherwise start before Postgres accepts TCP.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U poe_agent -d poe_agent"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -48,6 +51,8 @@ services:
 networks:
   db:
     internal: true
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated
 
 volumes:
   postgres-data:
