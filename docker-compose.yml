@@ -28,6 +28,9 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+      # First-boot initdb took over 50 s on Wraeclast; failures in this window don't count.
+      start_period: 180s
+      start_interval: 2s
 
   server:
     build:
