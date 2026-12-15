@@ -8,11 +8,13 @@
 #   POE_AGENT_AWS_CONFIG  host path of an AWS config file with a `[profile poe-agent]` whose
 #                      `credential_process` uses the /poe-agent paths
 #   POE_AGENT_USER     uid:gid the server runs as; must be able to read the key (mode 0600)
+#   POE_AGENT_TAILNET_HOST  tailnet hostname Traefik serves the API on, under /poe-agent
 #
 # Postgres is only on the `db` network, which is internal: no host port, no outbound access, and
 # only the server can reach it. The bridge gateway is isolated, so the host itself has no address
-# on that network and can't connect either. The server publishes no host port either; the Dokploy domain
-# and network path are set up in P1.8.
+# on that network and can't connect either. The server publishes no host port either. Traefik
+# reaches it over `dokploy-network` and serves it at https://$POE_AGENT_TAILNET_HOST/poe-agent/,
+# on the tailnet only.
 
 services:
   postgres:
@@ -59,11 +61,25 @@ services:
     networks:
       - db
       - default
+      - dokploy-network
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=dokploy-network"
+      - "traefik.http.routers.poe-agent.rule=Host(`${POE_AGENT_TAILNET_HOST:?set POE_AGENT_TAILNET_HOST}`) && PathPrefix(`/poe-agent`)"
+      - "traefik.http.routers.poe-agent.entrypoints=websecure"
+      - "traefik.http.routers.poe-agent.tls=true"
+      - "traefik.http.routers.poe-agent.tls.certresolver=tailscale"
+      - "traefik.http.routers.poe-agent.tls.domains[0].main=${POE_AGENT_TAILNET_HOST:?set POE_AGENT_TAILNET_HOST}"
+      - "traefik.http.routers.poe-agent.middlewares=poe-agent-strip"
+      - "traefik.http.middlewares.poe-agent-strip.stripprefix.prefixes=/poe-agent"
+      - "traefik.http.services.poe-agent.loadbalancer.server.port=8080"
     depends_on:
       postgres:
         condition: service_healthy
 
 networks:
+  dokploy-network:
+    external: true
   db:
     internal: true
     driver_opts:
