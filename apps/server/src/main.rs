@@ -5,17 +5,30 @@
 //! poe-agent-server healthcheck   # exit 0 if GET /health answers 200
 //! ```
 //!
-//! `BIND_ADDR` defaults to `0.0.0.0:8080`.
+//! `BIND_ADDR` defaults to `0.0.0.0:8080`. Bedrock credentials come from the `poe-agent` AWS
+//! profile (see [`agent::bedrock`]); in the container, `AWS_CONFIG_FILE` points at a mounted
+//! config whose `credential_process` runs the mounted IAM Roles Anywhere signing helper.
 
 use std::net::{Ipv4Addr, SocketAddr};
 use std::process::ExitCode;
+use std::sync::Arc;
 use std::time::Duration;
 
+use agent::bedrock::{self, ModelChoice};
+use agent::patch_extract::{EXTRACTION_EFFORT, StrandsClassifier};
 use poe_agent_server::auth::ApiToken;
 use poe_agent_server::config::Config;
-use poe_agent_server::{AppState, MIGRATOR, healthcheck, router};
+use poe_agent_server::patches::RunOptions;
+use poe_agent_server::{AppState, MIGRATOR, Pipeline, healthcheck, router};
+use poe_sources::patch_notes::Poe2CommunityClient;
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
+
+const USER_AGENT: &str = concat!(
+    "poe-agent-server/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://github.com/SathyaBhat/poe-agent)"
+);
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -52,7 +65,20 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         .map_err(|e| format!("applying migrations: {e}"))?;
     tracing::info!("migrations applied");
 
-    let app = router(AppState { pool }, ApiToken::new(&config.api_token));
+    let sdk_config = bedrock::sdk_config(bedrock::PROFILE, bedrock::REGION).await;
+    let model =
+        bedrock::model_with_effort(ModelChoice::Haiku, sdk_config, 16_000, EXTRACTION_EFFORT);
+    let pipeline = Pipeline::new(
+        Poe2CommunityClient::new(USER_AGENT)?,
+        Arc::new(StrandsClassifier::new(model)),
+        RunOptions::default(),
+    );
+
+    let state = AppState {
+        pool,
+        patches: Arc::new(pipeline),
+    };
+    let app = router(state, ApiToken::new(&config.api_token));
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
     tracing::info!(addr = %config.bind_addr, "listening");
     axum::serve(listener, app)

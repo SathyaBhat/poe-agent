@@ -1,20 +1,34 @@
 //! axum + MCP server, schedulers and Postgres store.
 //!
-//! P1.4 skeleton: `GET /health` (no auth, used by the container health check) and the
-//! bearer-token-protected `/api/v1` routes, on Postgres with embedded sqlx migrations.
+//! `GET /health` (no auth, used by the container health check) and the bearer-token-protected
+//! `/api/v1` routes, on Postgres with embedded sqlx migrations:
+//!
+//! - `GET /api/v1/status`: server version and latest migration.
+//! - `GET /api/v1/patches?limit=N`: stored patch posts, newest first.
+//! - `GET /api/v1/patches/{id}`: one post with its summary.
+//! - `POST /api/v1/patches/run?limit=N`: fetch the latest posts and process new or changed ones.
 
 pub mod auth;
 pub mod config;
 pub mod healthcheck;
+pub mod patches;
 
-use axum::extract::State;
+use std::sync::Arc;
+
+use agent::patch_extract::ChangeClassifier;
+use async_trait::async_trait;
+use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
-use axum::routing::get;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
 use axum::{Json, Router, middleware};
+use poe_sources::patch_notes::PatchNotesSource;
+use serde::Deserialize;
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::auth::ApiToken;
+use crate::patches::{PipelineError, RunOptions, RunReport};
 
 /// Migrations from `apps/server/migrations`, embedded in the binary.
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
@@ -22,11 +36,62 @@ pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub patches: Arc<dyn PatchRunner>,
+}
+
+/// Runs the patch pipeline. Object-safe, so [`AppState`] doesn't depend on the source type.
+#[async_trait]
+pub trait PatchRunner: Send + Sync {
+    /// Runs once over the latest `fetch_limit` posts, or returns `None` if a run is already in
+    /// progress.
+    async fn run(
+        &self,
+        pool: &PgPool,
+        fetch_limit: Option<u32>,
+    ) -> Option<Result<RunReport, PipelineError>>;
+}
+
+/// The pipeline on a patch-notes source and a change classifier. One run at a time.
+pub struct Pipeline<S> {
+    source: S,
+    classifier: Arc<dyn ChangeClassifier>,
+    options: RunOptions,
+    running: tokio::sync::Mutex<()>,
+}
+
+impl<S> Pipeline<S> {
+    pub fn new(source: S, classifier: Arc<dyn ChangeClassifier>, options: RunOptions) -> Self {
+        Self {
+            source,
+            classifier,
+            options,
+            running: tokio::sync::Mutex::new(()),
+        }
+    }
+}
+
+#[async_trait]
+impl<S: PatchNotesSource + Send + Sync> PatchRunner for Pipeline<S> {
+    async fn run(
+        &self,
+        pool: &PgPool,
+        fetch_limit: Option<u32>,
+    ) -> Option<Result<RunReport, PipelineError>> {
+        let _guard = self.running.try_lock().ok()?;
+        let mut options = self.options;
+        if let Some(limit) = fetch_limit {
+            options.fetch_limit = limit;
+        }
+        Some(patches::run_once(pool, &self.source, self.classifier.as_ref(), options).await)
+    }
 }
 
 pub fn router(state: AppState, token: ApiToken) -> Router {
     let api = Router::new()
         .route("/status", get(status))
+        .route("/patches", get(list_patches))
+        .route("/patches/run", post(run_patches))
+        .route("/patches/{id}", get(get_patch))
         .route_layer(middleware::from_fn_with_state(token, auth::require_token));
     Router::new()
         .route("/health", get(health))
@@ -62,4 +127,67 @@ async fn status(State(state): State<AppState>) -> Result<Json<Value>, StatusCode
         "version": env!("CARGO_PKG_VERSION"),
         "migration": migration,
     })))
+}
+
+const DEFAULT_LIST_LIMIT: i64 = 20;
+const MAX_LIST_LIMIT: i64 = 100;
+
+#[derive(Deserialize)]
+struct LimitQuery {
+    limit: Option<i64>,
+}
+
+fn internal_error(context: &str, error: &dyn std::fmt::Display) -> Response {
+    tracing::error!(%error, "{context}");
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(json!({ "error": context })),
+    )
+        .into_response()
+}
+
+async fn list_patches(State(state): State<AppState>, Query(query): Query<LimitQuery>) -> Response {
+    let limit = query
+        .limit
+        .unwrap_or(DEFAULT_LIST_LIMIT)
+        .clamp(1, MAX_LIST_LIMIT);
+    match patches::list_posts(&state.pool, limit).await {
+        Ok(posts) => Json(json!({ "posts": posts })).into_response(),
+        Err(error) => internal_error("listing patch posts failed", &error),
+    }
+}
+
+async fn get_patch(State(state): State<AppState>, Path(id): Path<i64>) -> Response {
+    match patches::get_post(&state.pool, id).await {
+        Ok(Some(post)) => Json(post).into_response(),
+        Ok(None) => (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "no such post" })),
+        )
+            .into_response(),
+        Err(error) => internal_error("reading a patch post failed", &error),
+    }
+}
+
+async fn run_patches(State(state): State<AppState>, Query(query): Query<LimitQuery>) -> Response {
+    let limit = query.limit.map(|l| {
+        u32::try_from(l.clamp(1, i64::from(poe_sources::patch_notes::MAX_LIMIT))).unwrap_or(1)
+    });
+    match state.patches.run(&state.pool, limit).await {
+        None => (
+            StatusCode::CONFLICT,
+            Json(json!({ "error": "a patch run is already in progress" })),
+        )
+            .into_response(),
+        Some(Ok(report)) => Json(report).into_response(),
+        Some(Err(error @ PipelineError::Fetch(_))) => {
+            tracing::error!(%error, "patch run failed");
+            (
+                StatusCode::BAD_GATEWAY,
+                Json(json!({ "error": error.to_string() })),
+            )
+                .into_response()
+        }
+        Some(Err(error)) => internal_error("patch run failed", &error),
+    }
 }

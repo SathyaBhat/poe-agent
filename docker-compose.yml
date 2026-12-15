@@ -3,6 +3,11 @@
 # Required environment (set in Dokploy, or in a local .env that is never committed):
 #   POSTGRES_PASSWORD  hex only (e.g. `openssl rand -hex 32`), since it goes into DATABASE_URL
 #   API_TOKEN          bearer token for /api, at least 32 characters (e.g. `openssl rand -hex 32`)
+#   POE_AGENT_DIR      host directory with `bin/aws_signing_helper` and the IAM Roles Anywhere
+#                      cert and key in `pki/`, mounted read-only at /poe-agent
+#   POE_AGENT_AWS_CONFIG  host path of an AWS config file with a `[profile poe-agent]` whose
+#                      `credential_process` uses the /poe-agent paths
+#   POE_AGENT_USER     uid:gid the server runs as; must be able to read the key (mode 0600)
 #
 # Postgres is only on the `db` network, which is internal: no host port, no outbound access, and
 # only the server can reach it. The bridge gateway is isolated, so the host itself has no address
@@ -41,7 +46,14 @@ services:
       DATABASE_URL: postgres://poe_agent:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/poe_agent
       API_TOKEN: ${API_TOKEN:?set API_TOKEN}
       BIND_ADDR: 0.0.0.0:8080
-      RUST_LOG: ${RUST_LOG:-info}
+      RUST_LOG: ${RUST_LOG:-info,aws=warn}
+      AWS_CONFIG_FILE: /aws/config
+      AWS_SHARED_CREDENTIALS_FILE: /dev/null
+    # Runs as the key's owner so it can read the private key; the mounts are read-only.
+    user: ${POE_AGENT_USER:?set POE_AGENT_USER}
+    volumes:
+      - ${POE_AGENT_DIR:?set POE_AGENT_DIR}:/poe-agent:ro
+      - ${POE_AGENT_AWS_CONFIG:?set POE_AGENT_AWS_CONFIG}:/aws/config:ro
     expose:
       - "8080"
     networks:

@@ -9,6 +9,9 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
     && cp target/release/poe-agent-server /poe-agent-server
 
 FROM gcr.io/distroless/cc-debian13:nonroot
+# aws-config runs the profile's `credential_process` through `sh -c`, and distroless has no
+# shell. Only the static busybox binary comes in, as /bin/sh.
+COPY --from=gcr.io/distroless/cc-debian13:debug-nonroot /busybox/busybox /bin/sh
 COPY --from=build /poe-agent-server /usr/local/bin/poe-agent-server
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

@@ -1,23 +1,127 @@
 //! Router tests. The default tests need no database: auth is checked before any handler runs,
-//! and `/health` must answer 503 when Postgres is unreachable. The ignored test runs against a
-//! real Postgres:
+//! and `/health` must answer 503 when Postgres is unreachable. The ignored tests run against a
+//! real, empty Postgres, with the 1.0.0 hotfix posts as the source and a stub classifier:
 //!
 //! ```text
-//! DATABASE_URL=postgres://... cargo test -p poe-agent-server --test api -- --ignored
+//! DATABASE_URL=postgres://... cargo test -p poe-agent-server --test api -- --ignored --test-threads 1
 //! ```
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
+
+use agent::patch_extract::{ChangeClassifier, ClassifiedBatch, LineClassification, LineInput};
+use agent::{AgentError, TokenUsage};
+use async_trait::async_trait;
+use poe_core::patch::{ChangeKind, Direction};
+use poe_sources::patch_notes::{PatchNotesSource, PatchPost, content_hash};
+use std::sync::Mutex;
 
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use http_body_util::BodyExt;
 use poe_agent_server::auth::ApiToken;
-use poe_agent_server::{AppState, MIGRATOR, router};
+use poe_agent_server::patches::RunOptions;
+use poe_agent_server::{AppState, MIGRATOR, Pipeline, router};
 use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt;
 
 const TOKEN: &str = "test-token-0123456789abcdef0123456789";
+const HOTFIXES: &str = include_str!("../../../crates/agent/tests/fixtures/hotfixes_1_0_0.json");
+
+/// The eight 1.0.0 hotfix posts, recorded 2026-12-14, newest first. Titles can be edited to
+/// simulate GGG changing a post.
+#[derive(Clone)]
+struct FixtureSource {
+    posts: Arc<Mutex<Vec<PatchPost>>>,
+}
+
+impl FixtureSource {
+    fn new() -> Self {
+        let raw: Vec<serde_json::Value> = serde_json::from_str(HOTFIXES).unwrap();
+        let posts = raw
+            .into_iter()
+            .map(|p| {
+                let id = p["id"].as_u64().unwrap();
+                let title = p["title"].as_str().unwrap().to_owned();
+                let content = p["content"].clone();
+                PatchPost {
+                    id,
+                    content_hash: content_hash(&title, &content),
+                    url: format!("https://pathofexile2.com/community/post/{id}"),
+                    created_at: p["createTime"].as_str().unwrap().parse().unwrap(),
+                    author: "fixture".to_owned(),
+                    title,
+                    content,
+                }
+            })
+            .collect();
+        Self {
+            posts: Arc::new(Mutex::new(posts)),
+        }
+    }
+
+    fn edit_title(&self, id: u64, title: &str) {
+        let mut posts = self.posts.lock().unwrap();
+        let post = posts.iter_mut().find(|p| p.id == id).unwrap();
+        post.title = title.to_owned();
+        post.content_hash = content_hash(&post.title, &post.content);
+    }
+}
+
+impl PatchNotesSource for FixtureSource {
+    async fn latest(&self, limit: u32) -> poe_sources::patch_notes::Result<Vec<PatchPost>> {
+        let posts = self.posts.lock().unwrap();
+        Ok(posts.iter().take(limit as usize).cloned().collect())
+    }
+}
+
+/// Classifies every line as a fixed bug, and counts model calls. Lines whose text contains
+/// `skip` (when set) are left out of the output.
+#[derive(Default)]
+struct CountingStub {
+    calls: AtomicUsize,
+    skip: Mutex<Option<String>>,
+}
+
+#[async_trait]
+impl ChangeClassifier for CountingStub {
+    async fn classify(
+        &self,
+        lines: &[LineInput],
+    ) -> Result<(ClassifiedBatch, TokenUsage), AgentError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
+        let skip = self.skip.lock().unwrap().clone();
+        let lines = lines
+            .iter()
+            .filter(|line| {
+                skip.as_ref()
+                    .is_none_or(|s| !line.text.contains(s.as_str()))
+            })
+            .map(|line| LineClassification {
+                id: line.id,
+                entities: vec![],
+                kind: ChangeKind::Fixed,
+                comparison: vec![],
+                direction: Direction::Buff,
+                summary: line.text.clone(),
+            })
+            .collect();
+        Ok((ClassifiedBatch { lines }, TokenUsage::default()))
+    }
+}
+
+fn app_with(pool: sqlx::PgPool, source: FixtureSource, stub: Arc<CountingStub>) -> Router {
+    let pipeline = Pipeline::new(source, stub, RunOptions::default());
+    router(
+        AppState {
+            pool,
+            patches: Arc::new(pipeline),
+        },
+        ApiToken::new(TOKEN),
+    )
+}
 
 /// A pool that never connects: port 1 on localhost refuses at once.
 fn unreachable_app() -> Router {
@@ -25,11 +129,24 @@ fn unreachable_app() -> Router {
         .acquire_timeout(Duration::from_secs(2))
         .connect_lazy("postgres://poe:poe@127.0.0.1:1/poe")
         .unwrap();
-    router(AppState { pool }, ApiToken::new(TOKEN))
+    app_with(
+        pool,
+        FixtureSource::new(),
+        Arc::new(CountingStub::default()),
+    )
 }
 
 async fn send(app: Router, path: &str, auth: Option<&str>) -> (StatusCode, serde_json::Value) {
-    let mut request = Request::get(path);
+    request(app, "GET", path, auth).await
+}
+
+async fn request(
+    app: Router,
+    method: &str,
+    path: &str,
+    auth: Option<&str>,
+) -> (StatusCode, serde_json::Value) {
+    let mut request = Request::builder().method(method).uri(path);
     if let Some(auth) = auth {
         request = request.header(header::AUTHORIZATION, auth);
     }
@@ -45,15 +162,26 @@ async fn send(app: Router, path: &str, auth: Option<&str>) -> (StatusCode, serde
 
 #[tokio::test]
 async fn api_rejects_missing_wrong_and_malformed_tokens() {
-    for auth in [
-        None,
-        Some("Bearer wrong"),
-        Some(&*format!("Bearer {TOKEN}x")),
-        Some(&*format!("Basic {TOKEN}")),
-        Some(TOKEN),
+    for (method, path) in [
+        ("GET", "/api/v1/status"),
+        ("GET", "/api/v1/patches"),
+        ("GET", "/api/v1/patches/2591"),
+        ("POST", "/api/v1/patches/run"),
     ] {
-        let (status, _) = send(unreachable_app(), "/api/v1/status", auth).await;
-        assert_eq!(status, StatusCode::UNAUTHORIZED, "auth header {auth:?}");
+        for auth in [
+            None,
+            Some("Bearer wrong"),
+            Some(&*format!("Bearer {TOKEN}x")),
+            Some(&*format!("Basic {TOKEN}")),
+            Some(TOKEN),
+        ] {
+            let (status, _) = request(unreachable_app(), method, path, auth).await;
+            assert_eq!(
+                status,
+                StatusCode::UNAUTHORIZED,
+                "{method} {path} with {auth:?}"
+            );
+        }
     }
 }
 
@@ -70,7 +198,11 @@ async fn live_postgres_migrates_and_serves() {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = PgPoolOptions::new().connect(&url).await.unwrap();
     MIGRATOR.run(&pool).await.unwrap();
-    let app = router(AppState { pool }, ApiToken::new(TOKEN));
+    let app = app_with(
+        pool,
+        FixtureSource::new(),
+        Arc::new(CountingStub::default()),
+    );
 
     let (status, body) = send(app.clone(), "/health", None).await;
     assert_eq!(
@@ -81,5 +213,108 @@ async fn live_postgres_migrates_and_serves() {
     let bearer = format!("Bearer {TOKEN}");
     let (status, body) = send(app, "/api/v1/status", Some(&bearer)).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["migration"], 20261215000000_i64);
+    assert_eq!(body["migration"], 20261215000001_i64);
+}
+
+/// Line counts of the eight hotfix posts, newest first, as the splitter reads them.
+const HOTFIX_LINES: [(i64, i64); 8] = [
+    (6360, 2),
+    (4505, 4),
+    (4349, 4),
+    (2941, 2),
+    (2895, 7),
+    (2591, 8),
+    (2301, 4),
+    (1956, 2),
+];
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL pointing at an empty Postgres"]
+async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = PgPoolOptions::new().connect(&url).await.unwrap();
+    MIGRATOR.run(&pool).await.unwrap();
+    sqlx::query("TRUNCATE patch_posts")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let source = FixtureSource::new();
+    let stub = Arc::new(CountingStub::default());
+    let app = app_with(pool, source.clone(), stub.clone());
+    let bearer = format!("Bearer {TOKEN}");
+    let auth = Some(bearer.as_str());
+
+    // First run: every post is new and gets extracted.
+    let (status, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(status, StatusCode::OK, "{report}");
+    assert_eq!(report["fetched"], 8);
+    assert_eq!(report["processed"].as_array().unwrap().len(), 8);
+    assert_eq!(report["unchanged"], 0);
+    let first_calls = stub.calls.load(Ordering::SeqCst);
+    assert_eq!(first_calls, 8, "one batch per post");
+
+    // The list is newest first, and every summary covers every line.
+    let (status, list) = send(app.clone(), "/api/v1/patches", auth).await;
+    assert_eq!(status, StatusCode::OK);
+    let posts = list["posts"].as_array().unwrap();
+    let ids: Vec<i64> = posts.iter().map(|p| p["id"].as_i64().unwrap()).collect();
+    assert_eq!(ids, HOTFIX_LINES.map(|(id, _)| id));
+    for (post, (_, lines)) in posts.iter().zip(HOTFIX_LINES) {
+        assert_eq!(post["line_count"], lines, "{post}");
+        assert_eq!(post["change_count"], lines, "{post}");
+        assert_eq!(post["complete"], true, "{post}");
+    }
+
+    let (status, detail) = send(app.clone(), "/api/v1/patches/2591", auth).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail["title"], "1.0.0 Hotfix 3");
+    let coverage = detail["summary"]["coverage"].as_array().unwrap();
+    assert!(!coverage.is_empty());
+    assert!(
+        coverage
+            .iter()
+            .all(|s| s["summarised"] == s["change_lines"])
+    );
+    let markdown = detail["summary_markdown"].as_str().unwrap();
+    assert!(markdown.starts_with("# 1.0.0 Hotfix 3\n"));
+    assert!(markdown.contains("[L7]"));
+    let (status, _) = send(app.clone(), "/api/v1/patches/1", auth).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Second run: nothing changed, so no model calls.
+    let (status, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(report["unchanged"], 8);
+    assert_eq!(report["model_calls"], 0);
+    assert_eq!(stub.calls.load(Ordering::SeqCst), first_calls);
+
+    // An edited post is processed again, and only that one.
+    source.edit_title(2591, "1.0.0 Hotfix 3 (edited)");
+    let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(report["unchanged"], 7);
+    assert_eq!(report["processed"][0]["id"], 2591);
+    let (_, detail) = send(app.clone(), "/api/v1/patches/2591", auth).await;
+    assert_eq!(detail["title"], "1.0.0 Hotfix 3 (edited)");
+
+    // A post left incomplete is retried on the next run until it is complete.
+    source.edit_title(2591, "1.0.0 Hotfix 3");
+    let (_, detail) = send(app.clone(), "/api/v1/patches/2591", auth).await;
+    let first_line = detail["summary"]["areas"][0]["groups"]
+        .as_object()
+        .unwrap()
+        .values()
+        .next()
+        .unwrap()[0]["raw_line"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    *stub.skip.lock().unwrap() = Some(first_line);
+    let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(report["processed"][0]["complete"], false);
+    *stub.skip.lock().unwrap() = None;
+    let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(report["processed"].as_array().unwrap().len(), 1);
+    assert_eq!(report["processed"][0]["complete"], true);
+    let (_, report) = request(app, "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(report["model_calls"], 0);
 }
