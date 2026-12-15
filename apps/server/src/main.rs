@@ -19,7 +19,7 @@ use agent::patch_extract::{EXTRACTION_EFFORT, StrandsClassifier};
 use poe_agent_server::auth::ApiToken;
 use poe_agent_server::config::Config;
 use poe_agent_server::patches::RunOptions;
-use poe_agent_server::{AppState, MIGRATOR, Pipeline, healthcheck, router};
+use poe_agent_server::{AppState, MIGRATOR, PatchRunner, Pipeline, healthcheck, router, scheduler};
 use poe_sources::patch_notes::Poe2CommunityClient;
 use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
@@ -74,9 +74,15 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         RunOptions::default(),
     );
 
+    let runner: Arc<dyn PatchRunner> = Arc::new(pipeline);
+    let scheduler = tokio::spawn(scheduler::run(
+        pool.clone(),
+        runner.clone(),
+        scheduler::CHECK_INTERVAL,
+    ));
     let state = AppState {
         pool,
-        patches: Arc::new(pipeline),
+        patches: runner,
     };
     let app = router(state, ApiToken::new(&config.api_token));
     let listener = tokio::net::TcpListener::bind(config.bind_addr).await?;
@@ -84,6 +90,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await?;
+    scheduler.abort();
     Ok(())
 }
 

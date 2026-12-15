@@ -213,7 +213,7 @@ async fn live_postgres_migrates_and_serves() {
     let bearer = format!("Bearer {TOKEN}");
     let (status, body) = send(app, "/api/v1/status", Some(&bearer)).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["migration"], 20261215000001_i64);
+    assert_eq!(body["migration"], 20261215000002_i64);
 }
 
 /// Line counts of the eight hotfix posts, newest first, as the splitter reads them.
@@ -234,7 +234,7 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = PgPoolOptions::new().connect(&url).await.unwrap();
     MIGRATOR.run(&pool).await.unwrap();
-    sqlx::query("TRUNCATE patch_posts")
+    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications")
         .execute(&pool)
         .await
         .unwrap();
@@ -250,6 +250,7 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     assert_eq!(report["fetched"], 8);
     assert_eq!(report["processed"].as_array().unwrap().len(), 8);
     assert_eq!(report["unchanged"], 0);
+    assert_eq!(report["notifications"], 8);
     let first_calls = stub.calls.load(Ordering::SeqCst);
     assert_eq!(first_calls, 8, "one batch per post");
 
@@ -286,6 +287,7 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(report["unchanged"], 8);
     assert_eq!(report["model_calls"], 0);
+    assert_eq!(report["notifications"], 0);
     assert_eq!(stub.calls.load(Ordering::SeqCst), first_calls);
 
     // An edited post is processed again, and only that one.
@@ -293,6 +295,10 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
     assert_eq!(report["unchanged"], 7);
     assert_eq!(report["processed"][0]["id"], 2591);
+    assert_eq!(
+        report["notifications"], 1,
+        "an edited post is a new version"
+    );
     let (_, detail) = send(app.clone(), "/api/v1/patches/2591", auth).await;
     assert_eq!(detail["title"], "1.0.0 Hotfix 3 (edited)");
 
@@ -311,10 +317,101 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     *stub.skip.lock().unwrap() = Some(first_line);
     let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
     assert_eq!(report["processed"][0]["complete"], false);
+    assert_eq!(
+        report["notifications"], 0,
+        "incomplete summaries aren't notified"
+    );
     *stub.skip.lock().unwrap() = None;
     let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
     assert_eq!(report["processed"].as_array().unwrap().len(), 1);
     assert_eq!(report["processed"][0]["complete"], true);
-    let (_, report) = request(app, "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(
+        report["notifications"], 0,
+        "the original version was already notified"
+    );
+    let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
     assert_eq!(report["model_calls"], 0);
+
+    let (status, runs) = send(app, "/api/v1/patches/runs", auth).await;
+    assert_eq!(status, StatusCode::OK);
+    let runs = runs["runs"].as_array().unwrap();
+    assert_eq!(runs.len(), 6);
+    assert!(
+        runs.iter()
+            .all(|r| r["trigger"] == "manual" && r["error"].is_null())
+    );
+    let queued: i64 = runs
+        .iter()
+        .map(|r| r["notifications"].as_i64().unwrap())
+        .sum();
+    assert_eq!(queued, 9, "8 posts plus the edited version of one");
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL pointing at an empty Postgres"]
+async fn live_scheduler_and_manual_runs_queue_each_post_once() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = PgPoolOptions::new().connect(&url).await.unwrap();
+    MIGRATOR.run(&pool).await.unwrap();
+    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let stub = Arc::new(CountingStub::default());
+    let runner: Arc<dyn poe_agent_server::PatchRunner> = Arc::new(Pipeline::new(
+        FixtureSource::new(),
+        stub.clone(),
+        RunOptions::default(),
+    ));
+
+    use poe_agent_server::scheduler::{CHECK_INTERVAL, tick};
+
+    // First tick: no scheduled run yet, so one runs now.
+    assert_eq!(
+        tick(&pool, runner.as_ref(), CHECK_INTERVAL).await,
+        Duration::ZERO
+    );
+    // Next tick: not due for another 24 hours.
+    let wait = tick(&pool, runner.as_ref(), CHECK_INTERVAL).await;
+    assert!(wait > CHECK_INTERVAL - Duration::from_secs(60), "{wait:?}");
+
+    let manual = runner
+        .run(&pool, poe_agent_server::patches::Trigger::Manual, None)
+        .await
+        .expect("no run in progress")
+        .unwrap();
+    assert_eq!(manual.unchanged, 8);
+    // A manual run doesn't move the schedule.
+    let wait = tick(&pool, runner.as_ref(), CHECK_INTERVAL).await;
+    assert!(wait > CHECK_INTERVAL - Duration::from_secs(60), "{wait:?}");
+
+    // A day later, the second scheduled run is due.
+    sqlx::query("UPDATE patch_runs SET started_at = started_at - interval '25 hours'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        tick(&pool, runner.as_ref(), CHECK_INTERVAL).await,
+        Duration::ZERO
+    );
+
+    let runs: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT trigger, (SELECT count(*) FROM patch_notifications n WHERE n.run_id = r.id) \
+         FROM patch_runs r ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    let triggers: Vec<&str> = runs.iter().map(|(t, _)| t.as_str()).collect();
+    assert_eq!(triggers, ["scheduled", "manual", "scheduled"]);
+    assert_eq!(runs.iter().map(|(_, n)| n).sum::<i64>(), 8);
+    let duplicates: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM (SELECT post_id FROM patch_notifications \
+         GROUP BY post_id HAVING count(*) > 1) d",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(duplicates, 0);
+    assert_eq!(stub.calls.load(Ordering::SeqCst), 8);
 }

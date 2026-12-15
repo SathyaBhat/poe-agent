@@ -7,11 +7,15 @@
 //! - `GET /api/v1/patches?limit=N`: stored patch posts, newest first.
 //! - `GET /api/v1/patches/{id}`: one post with its summary.
 //! - `POST /api/v1/patches/run?limit=N`: fetch the latest posts and process new or changed ones.
+//! - `GET /api/v1/patches/runs?limit=N`: recent scheduled and manual runs, newest first.
+//!
+//! [`scheduler`] runs the pipeline once every 24 hours.
 
 pub mod auth;
 pub mod config;
 pub mod healthcheck;
 pub mod patches;
+pub mod scheduler;
 
 use std::sync::Arc;
 
@@ -28,7 +32,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 use crate::auth::ApiToken;
-use crate::patches::{PipelineError, RunOptions, RunReport};
+use crate::patches::{PipelineError, RunOptions, RunReport, Trigger};
 
 /// Migrations from `apps/server/migrations`, embedded in the binary.
 pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!();
@@ -42,11 +46,12 @@ pub struct AppState {
 /// Runs the patch pipeline. Object-safe, so [`AppState`] doesn't depend on the source type.
 #[async_trait]
 pub trait PatchRunner: Send + Sync {
-    /// Runs once over the latest `fetch_limit` posts, or returns `None` if a run is already in
-    /// progress.
+    /// Runs once over the latest `fetch_limit` posts and records the run in `patch_runs`, or
+    /// returns `None` if a run is already in progress.
     async fn run(
         &self,
         pool: &PgPool,
+        trigger: Trigger,
         fetch_limit: Option<u32>,
     ) -> Option<Result<RunReport, PipelineError>>;
 }
@@ -75,6 +80,7 @@ impl<S: PatchNotesSource + Send + Sync> PatchRunner for Pipeline<S> {
     async fn run(
         &self,
         pool: &PgPool,
+        trigger: Trigger,
         fetch_limit: Option<u32>,
     ) -> Option<Result<RunReport, PipelineError>> {
         let _guard = self.running.try_lock().ok()?;
@@ -82,7 +88,22 @@ impl<S: PatchNotesSource + Send + Sync> PatchRunner for Pipeline<S> {
         if let Some(limit) = fetch_limit {
             options.fetch_limit = limit;
         }
-        Some(patches::run_once(pool, &self.source, self.classifier.as_ref(), options).await)
+        let run_id = match patches::start_run(pool, trigger).await {
+            Ok(id) => id,
+            Err(error) => return Some(Err(error.into())),
+        };
+        let outcome = patches::run_once(
+            pool,
+            &self.source,
+            self.classifier.as_ref(),
+            options,
+            run_id,
+        )
+        .await;
+        if let Err(error) = patches::finish_run(pool, run_id, &outcome).await {
+            tracing::error!(%error, run_id, "recording the end of a patch run failed");
+        }
+        Some(outcome)
     }
 }
 
@@ -91,6 +112,7 @@ pub fn router(state: AppState, token: ApiToken) -> Router {
         .route("/status", get(status))
         .route("/patches", get(list_patches))
         .route("/patches/run", post(run_patches))
+        .route("/patches/runs", get(list_runs))
         .route("/patches/{id}", get(get_patch))
         .route_layer(middleware::from_fn_with_state(token, auth::require_token));
     Router::new()
@@ -173,7 +195,7 @@ async fn run_patches(State(state): State<AppState>, Query(query): Query<LimitQue
     let limit = query.limit.map(|l| {
         u32::try_from(l.clamp(1, i64::from(poe_sources::patch_notes::MAX_LIMIT))).unwrap_or(1)
     });
-    match state.patches.run(&state.pool, limit).await {
+    match state.patches.run(&state.pool, Trigger::Manual, limit).await {
         None => (
             StatusCode::CONFLICT,
             Json(json!({ "error": "a patch run is already in progress" })),
@@ -189,5 +211,16 @@ async fn run_patches(State(state): State<AppState>, Query(query): Query<LimitQue
                 .into_response()
         }
         Some(Err(error)) => internal_error("patch run failed", &error),
+    }
+}
+
+async fn list_runs(State(state): State<AppState>, Query(query): Query<LimitQuery>) -> Response {
+    let limit = query
+        .limit
+        .unwrap_or(DEFAULT_LIST_LIMIT)
+        .clamp(1, MAX_LIST_LIMIT);
+    match patches::list_runs(&state.pool, limit).await {
+        Ok(runs) => Json(json!({ "runs": runs })).into_response(),
+        Err(error) => internal_error("listing patch runs failed", &error),
     }
 }

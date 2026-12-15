@@ -49,6 +49,8 @@ pub struct RunReport {
     /// Posts not extracted because they were over the line limit.
     pub skipped: Vec<SkippedPost>,
     pub unchanged: usize,
+    /// Notifications queued: one per post version whose summary became complete in this run.
+    pub notifications: usize,
     pub model_calls: usize,
     pub input_tokens: u64,
     pub output_tokens: u64,
@@ -82,12 +84,13 @@ pub enum PipelineError {
     Json(#[from] serde_json::Error),
 }
 
-/// Runs the pipeline once over the latest posts from `source`.
+/// Runs the pipeline once over the latest posts from `source`, as run `run_id` in `patch_runs`.
 pub async fn run_once(
     pool: &PgPool,
     source: &impl PatchNotesSource,
     classifier: &dyn ChangeClassifier,
     options: RunOptions,
+    run_id: i64,
 ) -> Result<RunReport, PipelineError> {
     let posts = source.latest(options.fetch_limit).await?;
     let known = done_hashes(pool).await?;
@@ -159,6 +162,10 @@ pub async fn run_once(
         .bind(summary.to_markdown())
         .execute(pool)
         .await?;
+        if complete {
+            report.notifications +=
+                queue_notification(pool, id, &post.content_hash, run_id).await?;
+        }
         tracing::info!(
             post = id,
             title = %post.title,
@@ -184,10 +191,106 @@ pub async fn run_once(
         processed = report.processed.len(),
         skipped = report.skipped.len(),
         unchanged = report.unchanged,
+        notifications = report.notifications,
         model_calls = report.model_calls,
         "patch run finished"
     );
     Ok(report)
+}
+
+/// Queues one notification per post version. Returns 1 if queued, 0 if one already exists.
+async fn queue_notification(
+    pool: &PgPool,
+    post_id: i64,
+    content_hash: &str,
+    run_id: i64,
+) -> Result<usize, sqlx::Error> {
+    let result = sqlx::query(
+        "INSERT INTO patch_notifications (post_id, content_hash, run_id) VALUES ($1, $2, $3) \
+         ON CONFLICT (post_id, content_hash) DO NOTHING",
+    )
+    .bind(post_id)
+    .bind(content_hash)
+    .bind(run_id)
+    .execute(pool)
+    .await?;
+    Ok(usize::from(result.rows_affected() > 0))
+}
+
+/// What started a run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Trigger {
+    Scheduled,
+    Manual,
+}
+
+impl Trigger {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Scheduled => "scheduled",
+            Self::Manual => "manual",
+        }
+    }
+}
+
+/// Records the start of a run and returns its id.
+pub async fn start_run(pool: &PgPool, trigger: Trigger) -> Result<i64, sqlx::Error> {
+    sqlx::query_scalar("INSERT INTO patch_runs (trigger) VALUES ($1) RETURNING id")
+        .bind(trigger.as_str())
+        .fetch_one(pool)
+        .await
+}
+
+/// Records how a run ended.
+pub async fn finish_run(
+    pool: &PgPool,
+    run_id: i64,
+    outcome: &Result<RunReport, PipelineError>,
+) -> Result<(), sqlx::Error> {
+    let (report, error) = match outcome {
+        Ok(report) => (serde_json::to_value(report).ok(), None),
+        Err(error) => (None, Some(error.to_string())),
+    };
+    sqlx::query("UPDATE patch_runs SET finished_at = now(), report = $2, error = $3 WHERE id = $1")
+        .bind(run_id)
+        .bind(report)
+        .bind(error)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
+/// When the latest scheduled run started, if there has been one.
+pub async fn last_scheduled_run(pool: &PgPool) -> Result<Option<DateTime<Utc>>, sqlx::Error> {
+    sqlx::query_scalar("SELECT max(started_at) FROM patch_runs WHERE trigger = 'scheduled'")
+        .fetch_one(pool)
+        .await
+}
+
+/// One row of `patch_runs`, for the runs endpoint.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct RunRow {
+    pub id: i64,
+    pub trigger: String,
+    pub started_at: DateTime<Utc>,
+    pub finished_at: Option<DateTime<Utc>>,
+    pub report: Option<serde_json::Value>,
+    pub error: Option<String>,
+    /// Notifications this run queued, from `patch_notifications`.
+    pub notifications: i64,
+}
+
+/// Runs newest first.
+pub async fn list_runs(pool: &PgPool, limit: i64) -> Result<Vec<RunRow>, sqlx::Error> {
+    sqlx::query_as(
+        "SELECT r.id, r.trigger, r.started_at, r.finished_at, r.report, r.error, \
+         (SELECT count(*) FROM patch_notifications n WHERE n.run_id = r.id) AS notifications \
+         FROM patch_runs r ORDER BY r.started_at DESC, r.id DESC LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(pool)
+    .await
 }
 
 /// `post id → content hash` for posts whose stored results are complete for that hash.
