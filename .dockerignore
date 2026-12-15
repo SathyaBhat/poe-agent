@@ -1,0 +1,7 @@
+target/
+.git/
+.pi/
+.env
+*.key
+*.csr
+*.pem

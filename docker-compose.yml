@@ -1,0 +1,53 @@
+# poe-agent stack for Dokploy on Wraeclast.
+#
+# Required environment (set in Dokploy, or in a local .env that is never committed):
+#   POSTGRES_PASSWORD  hex only (e.g. `openssl rand -hex 32`), since it goes into DATABASE_URL
+#   API_TOKEN          bearer token for /api, at least 32 characters (e.g. `openssl rand -hex 32`)
+#
+# Postgres is only on the `db` network, which is internal: no host port, no outbound access, and
+# only the server can reach it. The server publishes no host port either; the Dokploy domain
+# and network path are set up in P1.8.
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: poe_agent
+      POSTGRES_USER: poe_agent
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    networks:
+      - db
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U poe_agent -d poe_agent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  server:
+    build:
+      context: .
+      dockerfile: apps/server/Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://poe_agent:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/poe_agent
+      API_TOKEN: ${API_TOKEN:?set API_TOKEN}
+      BIND_ADDR: 0.0.0.0:8080
+      RUST_LOG: ${RUST_LOG:-info}
+    expose:
+      - "8080"
+    networks:
+      - db
+      - default
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  db:
+    internal: true
+
+volumes:
+  postgres-data:
