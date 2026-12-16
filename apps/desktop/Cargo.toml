@@ -10,7 +10,15 @@ publish = false
 
 [dependencies]
 agent = { path = "../../crates/agent" }
+chrono.workspace = true
+dirs = "7.0.0"
 gpui-kit = "=0.13.0"
+keyring = { version = "3", features = ["windows-native"] }
+pob = { path = "../../crates/pob" }
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter", "fmt", "ansi"] }

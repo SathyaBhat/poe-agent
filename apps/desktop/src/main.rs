@@ -1,18 +1,22 @@
-//! GPUI desktop app with chat and local sensors.
-//!
-//! P0.4 spike: a chat window on the poe-agent Strands agent, with the reply streamed and rendered
-//! as Markdown.
+//! GPUI desktop app: patch notes feed, gear review and chat.
 //!
 //! ```text
 //! cargo run -p poe-agent-desktop -- [--model sonnet|haiku]
 //! ```
 //!
-//! The agent runs on its own tokio runtime thread (see [`worker`]); the window talks to it over
-//! channels, so a slow model call never blocks the UI thread.
+//! Patch notes come from a server set up on the welcome screen or the Settings page; until then
+//! the app shows sample data. The agent runs on its own tokio runtime thread (see [`worker`]), and
+//! server requests run on another (see [`net`]), so a slow call never blocks the UI thread.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-mod chat;
+mod app;
+mod data;
+mod net;
+mod settings;
+mod theme;
+mod ui;
+mod views;
 mod worker;
 
 use agent::bedrock::ModelChoice;
@@ -35,12 +39,25 @@ fn main() {
         }
     };
     let agent = worker::spawn(choice);
+    let runtime = net::start_runtime();
+    let characters = settings::characters_path()
+        .map(|path| data::characters::load_from(&path))
+        .unwrap_or_default();
+    let settings = settings::Settings::load();
+    let server = settings
+        .server_url
+        .as_deref()
+        .zip(settings::load_token())
+        .and_then(|(url, token)| net::Server::new(url, token, runtime.clone()).ok());
+    if server.is_none() {
+        tracing::info!("no saved server; showing sample patch notes");
+    }
 
     gpui_kit::application()
-        .with_assets(gpui_kit::assets::Assets)
+        .with_assets(gpui_kit::assets::AllAssets)
         .run(move |cx| {
             gpui_kit::init(cx);
-            component::Theme::change(component::ThemeMode::Dark, None, cx);
+            theme::apply(cx);
             cx.on_window_closed(|cx, _| {
                 if cx.windows().is_empty() {
                     cx.quit();
@@ -49,19 +66,23 @@ fn main() {
             .detach();
 
             let options = WindowOptions {
+                // The shell draws its own title bar.
+                titlebar: Some(component::TitleBar::title_bar_options()),
+                app_owns_titlebar_drag: true,
                 window_bounds: Some(WindowBounds::Windowed(Bounds::centered(
                     None,
-                    size(px(820.), px(900.)),
+                    size(px(1320.), px(840.)),
                     cx,
                 ))),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("PoE Agent".into()),
-                    ..Default::default()
-                }),
+                window_min_size: Some(size(px(980.), px(600.))),
                 ..Default::default()
             };
             gpui_kit::open_window(options, cx, move |window, cx| {
-                cx.new(|cx| chat::ChatView::new(agent, choice, window, cx))
+                cx.new(|cx| {
+                    app::Shell::new(
+                        agent, choice, settings, server, runtime, characters, window, cx,
+                    )
+                })
             })
             .detach_and_log_err(cx);
         });

@@ -9,6 +9,12 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+base64 = "0.23.1"
+flate2 = "1.1.11"
+quick-xml = { version = "0.42.0", features = ["serialize", "overlapped-lists"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
 
 [lints]
 workspace = true
