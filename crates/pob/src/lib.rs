@@ -6,6 +6,7 @@
 
 pub mod analysis;
 pub mod build_file;
+pub mod compare;
 pub mod decode;
 pub mod gear;
 pub mod item;

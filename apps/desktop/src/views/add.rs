@@ -36,6 +36,8 @@ pub struct AddView {
     code: Entity<TextareaState>,
     name: Entity<InputState>,
     status: Status,
+    /// The character a build is being added to, when the page was opened from one.
+    character: Option<String>,
     /// Bumped on every attempt, so a slow reply to an old one is ignored.
     attempt: u64,
     _subscriptions: Vec<Subscription>,
@@ -63,18 +65,23 @@ impl AddView {
             code,
             name,
             status: Status::Idle,
+            character: None,
             attempt: 0,
             _subscriptions: vec![subscription],
         }
     }
 
-    pub fn reset(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Clears the page. `character` is filled into the name box, so a build added from a
+    /// character's page goes under it.
+    pub fn reset(&mut self, character: Option<&str>, window: &mut Window, cx: &mut Context<Self>) {
         self.status = Status::Idle;
         self.attempt += 1;
         self.code
             .update(cx, |input, cx| input.set_value("", window, cx));
+        let name = character.unwrap_or_default().to_owned();
         self.name
-            .update(cx, |input, cx| input.set_value("", window, cx));
+            .update(cx, |input, cx| input.set_value(name, window, cx));
+        self.character = character.map(str::to_owned);
         cx.notify();
     }
 
@@ -235,8 +242,17 @@ impl Render for AddView {
         v_flex()
             .size_full()
             .child(page_header(
-                "Add a build",
-                "Import a build from Path of Building or from a guide's build file.",
+                match &self.character {
+                    Some(name) => format!("Add a build to {name}"),
+                    None => "Add a build".to_owned(),
+                },
+                match &self.character {
+                    Some(_) => "Import your gear from Path of Building, or a guide's build file, \
+                                to compare against what is already here."
+                        .to_owned(),
+                    None => "Import a build from Path of Building or from a guide's build file."
+                        .to_owned(),
+                },
                 None,
                 &p,
             ))

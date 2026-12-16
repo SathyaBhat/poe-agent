@@ -7,7 +7,11 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use pob::build_file::{BuildFile, Levels, SlotHint, gem_name, split_words};
+use pob::build_file::{BuildFile, Levels, SlotHint, gem_name};
+use pob::compare::{
+    AdviceStatus, SlotComparison, UniqueCheck, Verdict, compare_skills, compare_slot, find_hint,
+    slot_label,
+};
 use pob::{EquippedItem, ItemReport, Severity};
 
 use crate::data::characters::{BuildEntry, Kind};
@@ -30,6 +34,9 @@ pub enum BuildEvent {
 
 pub struct BuildView {
     build: Option<BuildEntry>,
+    /// The character's other build of the opposite kind: a guide for gear, gear for a guide.
+    /// When there is one, the page compares the two.
+    partner: Option<BuildEntry>,
     /// The selected slot. For a plan, [`OVERVIEW`] selects the skills page.
     selected: Option<String>,
     confirm_remove: bool,
@@ -41,12 +48,19 @@ impl BuildView {
     pub fn new() -> Self {
         Self {
             build: None,
+            partner: None,
             selected: None,
             confirm_remove: false,
         }
     }
 
-    pub fn set_build(&mut self, build: Option<BuildEntry>, cx: &mut Context<Self>) {
+    pub fn set_build(
+        &mut self,
+        build: Option<BuildEntry>,
+        partner: Option<BuildEntry>,
+        cx: &mut Context<Self>,
+    ) {
+        self.partner = partner;
         self.selected = build.as_ref().and_then(|b| match &b.kind {
             // Open on the weakest item: that is what the user came to fix.
             Kind::Gear { report, .. } => report
@@ -212,9 +226,13 @@ impl BuildView {
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> Div {
+        let guide = self.guide();
         let mut rows = Vec::new();
         for (equipped, item_report) in summary.items.iter().zip(&report.items) {
-            rows.push(self.slot_row(equipped, item_report, p, cx));
+            let verdict = guide
+                .and_then(|plan| find_hint(plan, &equipped.slot))
+                .map(|hint| compare_slot(hint, &summary.items).verdict());
+            rows.push(self.slot_row(equipped, item_report, verdict, p, cx));
         }
         list_column(rows, p)
     }
@@ -223,6 +241,7 @@ impl BuildView {
         &self,
         equipped: &EquippedItem,
         report: &ItemReport,
+        verdict: Option<Verdict>,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -260,7 +279,8 @@ impl BuildView {
                         .first()
                         .cloned()
                         .map(|text| div().text_sm().text_color(p.muted).truncate().child(text)),
-                ),
+                )
+                .children(verdict.and_then(|v| verdict_chip(v, p))),
         )
     }
 
@@ -389,6 +409,10 @@ impl BuildView {
             );
         }
 
+        if let Some(section) = self.guide_section(&equipped.slot, &summary.items, p) {
+            body = body.child(section);
+        }
+
         if !item_report.recommended.is_empty() {
             let rows: Vec<_> = item_report
                 .recommended
@@ -462,6 +486,140 @@ impl BuildView {
         }
         detail_column(body)
     }
+}
+
+impl BuildView {
+    /// The partner build as a guide, when this page is gear.
+    fn guide(&self) -> Option<&BuildFile> {
+        match &self.partner.as_ref()?.kind {
+            Kind::Plan(plan) => Some(plan),
+            Kind::Gear { .. } => None,
+        }
+    }
+
+    /// The partner build's gear, when this page is a guide.
+    fn worn(&self) -> Option<(&pob::BuildSummary, &pob::BuildReport)> {
+        match &self.partner.as_ref()?.kind {
+            Kind::Gear { summary, report } => Some((summary, report)),
+            Kind::Plan(_) => None,
+        }
+    }
+
+    /// "The guide says" for a worn slot: the unique it names and which advised affixes the item
+    /// has.
+    fn guide_section(&self, slot: &str, worn: &[EquippedItem], p: &Palette) -> Option<Div> {
+        let plan = self.guide()?;
+        let name = self.partner.as_ref().map(|b| b.name.clone())?;
+        let Some(hint) = find_hint(plan, slot) else {
+            return Some(
+                v_flex()
+                    .gap_3()
+                    .child(kicker(format!("Guide: {name}"), p.faint))
+                    .child(
+                        panel(p)
+                            .p_5()
+                            .text_color(p.muted)
+                            .child("The guide has nothing for this slot."),
+                    ),
+            );
+        };
+        let comparison = compare_slot(hint, worn);
+        Some(
+            v_flex()
+                .gap_3()
+                .child(kicker(format!("Guide: {name}"), p.faint))
+                .child(comparison_panel(&comparison, hint, p)),
+        )
+    }
+}
+
+/// What the guide asks for in a slot, with a check beside each thing the item has.
+fn comparison_panel(comparison: &SlotComparison, hint: &SlotHint, p: &Palette) -> Div {
+    panel(p)
+        .p_5()
+        .flex()
+        .flex_col()
+        .gap_3()
+        .child(comparison_rows(comparison, hint, p))
+}
+
+fn comparison_rows(comparison: &SlotComparison, hint: &SlotHint, p: &Palette) -> Div {
+    let mut rows: Vec<Div> = Vec::new();
+    if let Some(unique) = &hint.unique_name {
+        let (name, tone, text) = match comparison.unique {
+            UniqueCheck::Have => (IconName::CircleCheck, p.buff, "You have it"),
+            _ => (IconName::CircleAlert, p.mixed, "You wear something else"),
+        };
+        rows.push(
+            h_flex()
+                .gap_3()
+                .items_start()
+                .child(div().mt(px(3.)).child(icon(name, tone.fg)))
+                .child(
+                    v_flex()
+                        .gap_0p5()
+                        .child(div().font_weight(FontWeight::MEDIUM).child(unique.clone()))
+                        .child(div().text_sm().text_color(tone.fg).child(text)),
+                ),
+        );
+    }
+    for line in &comparison.advice {
+        let (name, color, text_color) = match line.status {
+            AdviceStatus::Found => (IconName::CircleCheck, p.buff.fg, p.text),
+            AdviceStatus::NotFound => (IconName::CircleX, p.nerf.fg, p.text),
+            AdviceStatus::Note => (IconName::Info, p.faint, p.muted),
+        };
+        rows.push(
+            h_flex()
+                .gap_3()
+                .items_start()
+                .child(div().mt(px(3.)).child(icon(name, color)))
+                .child(
+                    div()
+                        .flex_1()
+                        .text_color(text_color)
+                        .child(line.text.clone()),
+                ),
+        );
+    }
+    if rows.is_empty() {
+        rows.push(
+            div()
+                .text_color(p.muted)
+                .child("The guide gives no advice for this slot."),
+        );
+    }
+    let asked = comparison.asked();
+    let mut panel = v_flex().gap_3().children(rows);
+    if asked > 0 {
+        panel = panel.child(
+            div()
+                .pt_3()
+                .border_t_1()
+                .border_color(p.border)
+                .text_sm()
+                .text_color(p.muted)
+                .child(format!(
+                    "{} of {asked} advised affixes found on your item. The match is by \
+                     wording, so a guide's phrasing can miss an affix you do have.",
+                    comparison.found()
+                )),
+        );
+    }
+    panel
+}
+
+/// A one-line "matches the guide" marker for a list row. None when the guide has nothing to
+/// check for the slot.
+fn verdict_chip(verdict: Verdict, p: &Palette) -> Option<Div> {
+    let (text, tone) = match verdict {
+        Verdict::NoAdvice => return None,
+        Verdict::Match => ("Matches the guide", p.buff),
+        Verdict::Partial => ("Partly matches the guide", p.mixed),
+        Verdict::Differs => ("Differs from the guide", p.nerf),
+        Verdict::Empty => ("Guide has advice, slot empty", p.nerf),
+    };
+    Some(div().text_sm().text_color(tone.fg).truncate().child(text))
 }
 
 fn resistances(report: &pob::BuildReport, p: &Palette) -> Div {
@@ -547,7 +705,7 @@ fn levels_text(levels: Levels) -> Option<String> {
 }
 
 fn slot_title(slot: &SlotHint) -> String {
-    split_words(&slot.inventory_id)
+    slot_label(slot)
 }
 
 impl BuildView {
@@ -579,7 +737,10 @@ impl BuildView {
 
         let mut rows = vec![self.overview_row(plan, p, cx)];
         for (i, slot) in plan.slots.iter().enumerate() {
-            rows.push(self.plan_slot_row(i, slot, p, cx));
+            let verdict = self
+                .worn()
+                .map(|(summary, _)| compare_slot(slot, &summary.items).verdict());
+            rows.push(self.plan_slot_row(i, slot, verdict, p, cx));
         }
         let detail = match plan
             .slots
@@ -642,6 +803,7 @@ impl BuildView {
         &self,
         index: usize,
         slot: &SlotHint,
+        verdict: Option<Verdict>,
         p: &Palette,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -684,10 +846,11 @@ impl BuildView {
                                 .unwrap_or_else(|| "Any item".to_owned()),
                         ),
                 )
-                .children(
-                    first_line
+                .children(match verdict.and_then(|v| verdict_chip(v, p)) {
+                    Some(chip) => Some(chip),
+                    None => first_line
                         .map(|line| div().text_sm().text_color(p.muted).truncate().child(line)),
-                ),
+                }),
         )
     }
 
@@ -733,6 +896,32 @@ impl BuildView {
                 .child(kicker("From the guide", p.faint))
                 .child(advice),
         );
+        if let Some((summary, _)) = self.worn() {
+            let comparison = compare_slot(slot, &summary.items);
+            let name = self
+                .partner
+                .as_ref()
+                .map(|b| b.name.clone())
+                .unwrap_or_default();
+            let worn_line = match &comparison.equipped {
+                Some(item) => format!("You wear {item}."),
+                None => "You wear nothing in this slot.".to_owned(),
+            };
+            body = body.child(
+                v_flex()
+                    .gap_3()
+                    .child(kicker(format!("Your gear: {name}"), p.faint))
+                    .child(
+                        panel(p)
+                            .p_5()
+                            .flex()
+                            .flex_col()
+                            .gap_3()
+                            .child(div().font_weight(FontWeight::MEDIUM).child(worn_line))
+                            .child(comparison_rows(&comparison, slot, p)),
+                    ),
+            );
+        }
         let prompt = match &slot.text {
             Some(text) => format!(
                 "My guide's advice for the {} slot is:\n{text}\nI'm considering an item for it \
@@ -778,11 +967,25 @@ impl BuildView {
                 ),
             );
         } else {
+            // Which of the guide's gems the character's build has, when there is one to compare.
+            let have = self
+                .worn()
+                .map(|(summary, _)| compare_skills(plan, &summary.skill_groups));
+            let mark = |found: Option<bool>| -> Option<Div> {
+                found.map(|found| {
+                    div().child(if found {
+                        icon(IconName::CircleCheck, p.buff.fg)
+                    } else {
+                        icon(IconName::CircleX, p.nerf.fg)
+                    })
+                })
+            };
             let groups: Vec<_> = plan
                 .skills
                 .iter()
                 .enumerate()
                 .map(|(i, skill)| {
+                    let found = have.as_ref().and_then(|h| h.get(i));
                     let mut group = v_flex()
                         .gap_1p5()
                         .px_5()
@@ -792,6 +995,7 @@ impl BuildView {
                             h_flex()
                                 .gap_2()
                                 .items_center()
+                                .children(mark(found.map(|f| f.have)))
                                 .child(
                                     div()
                                         .font_weight(FontWeight::SEMIBOLD)
@@ -805,12 +1009,14 @@ impl BuildView {
                                 .clone()
                                 .map(|t| div().text_sm().text_color(p.muted).child(t)),
                         );
-                    for support in &skill.supports {
+                    for (n, support) in skill.supports.iter().enumerate() {
+                        let support_found = found.and_then(|f| f.supports.get(n)).map(|s| s.1);
                         group = group.child(
                             h_flex()
                                 .gap_2()
                                 .items_center()
                                 .child(icon(IconName::ArrowRight, p.faint))
+                                .children(mark(support_found))
                                 .child(div().text_color(p.muted).child(gem_name(&support.id)))
                                 .children(
                                     support

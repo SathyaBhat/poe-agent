@@ -99,6 +99,10 @@ impl BuildEntry {
         }
     }
 
+    pub fn is_plan(&self) -> bool {
+        matches!(self.kind, Kind::Plan(_))
+    }
+
     pub fn weak_count(&self) -> usize {
         match &self.kind {
             Kind::Gear { report, .. } => report.weak_count(),
@@ -423,6 +427,66 @@ Implicits: 0
         assert_eq!(characters.len(), 2);
         assert_eq!(characters[0].summary_line(), "Stormweaver 90");
         assert_eq!(characters[0].initial(), "S");
+    }
+
+    #[test]
+    fn a_guide_and_a_pob_build_compare_end_to_end() {
+        use pob::compare::{Verdict, compare_skills, compare_slot};
+
+        // The guide wants a Helmet with Energy Shield and Cold Resistance, and a unique amulet.
+        let guide = BuildEntry::from_source(Source::BuildFile {
+            json: r#"{"name": "Guide", "skills": [
+                {"id": "Metadata/Items/Gems/SkillGemBallLightning",
+                 "support_skills": ["Metadata/Items/Gems/SupportGemSpellEcho",
+                                    "Metadata/Items/Gems/SupportGemMeatShield"]}],
+              "inventory_slots": [
+                {"inventory_id": "Helm", "additional_text": "<b>{ Look for }\n1. +# to maximum Energy Shield\n2. +#% to Cold Resistance"},
+                {"inventory_id": "Amulet", "unique_name": "Stellar Amulet of the Storm"}]}"#
+                .into(),
+        })
+        .unwrap();
+        let gear = pob_build();
+        let (Kind::Plan(plan), Kind::Gear { summary, .. }) = (&guide.kind, &gear.kind) else {
+            panic!("one guide and one gear build");
+        };
+
+        let helmet = plan
+            .slots
+            .iter()
+            .find(|s| s.inventory_id == "Helm")
+            .unwrap();
+        let helmet = compare_slot(helmet, &summary.items);
+        assert_eq!(helmet.equipped.as_deref(), Some("Dread Crown"));
+        // The crown has Energy Shield but no Cold Resistance.
+        assert_eq!((helmet.found(), helmet.asked()), (1, 2));
+        assert_eq!(helmet.verdict(), Verdict::Partial);
+
+        let amulet = plan
+            .slots
+            .iter()
+            .find(|s| s.inventory_id == "Amulet")
+            .unwrap();
+        assert_eq!(
+            compare_slot(amulet, &summary.items).verdict(),
+            Verdict::Match
+        );
+
+        let skills = compare_skills(plan, &summary.skill_groups);
+        assert!(skills[0].have);
+        assert_eq!(
+            skills[0].supports,
+            [
+                ("Spell Echo".to_owned(), true),
+                ("Meat Shield".to_owned(), false)
+            ]
+        );
+
+        // The pair is found from either side.
+        let mut characters = Vec::new();
+        add_build(&mut characters, "Me", gear);
+        add_build(&mut characters, "Me", guide);
+        let builds = &characters[0].builds;
+        assert_ne!(builds[0].is_plan(), builds[1].is_plan());
     }
 
     #[test]

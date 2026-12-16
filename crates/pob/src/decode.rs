@@ -25,13 +25,19 @@ pub enum DecodeError {
 
 /// Decodes a PoB share code (URL-safe base64 over zlib-compressed XML).
 pub fn decode(code: &str) -> Result<PobDocument, DecodeError> {
-    let xml = decode_xml(code)?;
-    Ok(quick_xml::de::from_str(&xml)?)
+    from_xml(&decode_xml(code)?)
 }
 
 /// Parses PoB XML that is already decoded.
+///
+/// Path of Building 2 writes `<PathOfBuilding2>` as the root and no `gameId`, so the game is
+/// taken from the root element when the attribute is missing.
 pub fn from_xml(xml: &str) -> Result<PobDocument, DecodeError> {
-    Ok(quick_xml::de::from_str(xml)?)
+    let mut doc: PobDocument = quick_xml::de::from_str(xml)?;
+    if doc.game_id.is_empty() && xml.contains("<PathOfBuilding2") {
+        doc.game_id = "PoE2".to_owned();
+    }
+    Ok(doc)
 }
 
 /// The XML text inside a share code.
@@ -78,6 +84,16 @@ mod tests {
         let standard = code.replace('-', "+").replace('_', "/") + "==\n";
         assert_eq!(decode_xml(&standard).unwrap(), xml);
         assert_eq!(decode(&code).unwrap().build.class_name, "Witch");
+    }
+
+    #[test]
+    fn path_of_building_2_is_detected_from_the_root_element() {
+        let poe2 = "<PathOfBuilding2><Build level=\"44\" className=\"Witch\"/></PathOfBuilding2>";
+        assert_eq!(from_xml(poe2).unwrap().game_id, "PoE2");
+        let poe1 = "<PathOfBuilding><Build level=\"44\" className=\"Witch\"/></PathOfBuilding>";
+        assert_eq!(from_xml(poe1).unwrap().game_id, "");
+        let tagged = "<PathOfBuilding gameId=\"PoE2\"><Build/></PathOfBuilding>";
+        assert_eq!(from_xml(tagged).unwrap().game_id, "PoE2");
     }
 
     #[test]

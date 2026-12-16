@@ -72,7 +72,7 @@ impl Shell {
             cx.subscribe_in(&gear, window, |this, _, event, window, cx| match event {
                 BuildEvent::Ask(prompt) => this.ask(prompt, window, cx),
                 BuildEvent::Remove => this.remove_selected(cx),
-                BuildEvent::Add => this.open_add(window, cx),
+                BuildEvent::Add => this.open_add(true, window, cx),
             }),
             cx.subscribe_in(&add, window, |this, _, event, _, cx| match event {
                 AddEvent::Add { name, build } => this.add(name, build.clone(), cx),
@@ -136,6 +136,18 @@ impl Shell {
             .and_then(|c| c.builds.get(self.build))
     }
 
+    /// The selected character's build to compare with `build`: the first one of the opposite
+    /// kind, so a PoB export finds the guide and a guide finds the PoB export.
+    fn partner_of(&self, build: Option<&BuildEntry>) -> Option<BuildEntry> {
+        let build = build?;
+        self.characters
+            .get(self.selected)?
+            .builds
+            .iter()
+            .find(|other| other.is_plan() != build.is_plan())
+            .cloned()
+    }
+
     /// Pushes the selected character and build to every page that depends on them.
     fn apply_selection(&mut self, cx: &mut Context<Self>) {
         let build = self.current_build().cloned();
@@ -144,7 +156,9 @@ impl Shell {
             .as_ref()
             .map(BuildEntry::watch_names)
             .unwrap_or_default();
-        self.gear.update(cx, |view, cx| view.set_build(build, cx));
+        let partner = self.partner_of(build.as_ref());
+        self.gear
+            .update(cx, |view, cx| view.set_build(build, partner, cx));
         self.patches.update(cx, |view, cx| {
             view.set_watch(name.clone().unwrap_or_default(), watch, cx);
         });
@@ -174,8 +188,13 @@ impl Shell {
         cx.notify();
     }
 
-    fn open_add(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.add.update(cx, |view, cx| view.reset(window, cx));
+    /// Opens the Add page. With `to_selected`, new builds go under the selected character.
+    fn open_add(&mut self, to_selected: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let character = to_selected
+            .then(|| self.characters.get(self.selected).map(|c| c.name.clone()))
+            .flatten();
+        self.add
+            .update(cx, |view, cx| view.reset(character.as_deref(), window, cx));
         self.go(Page::Add, cx);
     }
 
@@ -351,7 +370,7 @@ impl Shell {
                             })
                             .hover(|s| s.bg(p.hover))
                             .tooltip(|window, cx| Tooltip::new("Add a build").build(window, cx))
-                            .on_click(cx.listener(|this, _, window, cx| this.open_add(window, cx)))
+                            .on_click(cx.listener(|this, _, window, cx| this.open_add(false, window, cx)))
                             .child(icon(IconName::Plus, p.muted)),
                     ),
             )
@@ -368,7 +387,7 @@ impl Shell {
                                     .cursor_pointer()
                                     .hover(|s| s.bg(p.hover))
                                     .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_add(window, cx);
+                                        this.open_add(false, window, cx);
                                     }))
                                     .child(div().font_weight(FontWeight::MEDIUM).child("Add your first build"))
                                     .child(
@@ -583,7 +602,7 @@ impl Shell {
                     })),
             );
 
-        if selected && character.builds.len() > 1 {
+        if selected {
             let mut builds = Vec::new();
             for (i, build) in character.builds.iter().enumerate() {
                 let selected = i == self.build;
@@ -611,6 +630,26 @@ impl Shell {
                         .child(div().truncate().child(build.name.clone())),
                 );
             }
+            // Always last, so a character with one build can still take another.
+            builds.push(
+                h_flex()
+                    .id(("add-to", index))
+                    .gap_2()
+                    .items_center()
+                    .px_2()
+                    .py_1p5()
+                    .rounded_md()
+                    .cursor_pointer()
+                    .text_sm()
+                    .text_color(p.accent.fg)
+                    .hover(|s| s.bg(p.hover))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        cx.stop_propagation();
+                        this.open_add(true, window, cx);
+                    }))
+                    .child(icon(IconName::Plus, p.accent.fg))
+                    .child("Add a build"),
+            );
             card = card.child(v_flex().pl_12().pr_3().pb_2().children(builds));
         }
         card

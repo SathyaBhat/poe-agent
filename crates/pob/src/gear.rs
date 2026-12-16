@@ -28,6 +28,8 @@ const POE2_SLOTS: &[&str] = &[
     "Boots",
     "Weapon 1",
     "Weapon 2",
+    "Weapon 1 Swap",
+    "Weapon 2 Swap",
     "Amulet",
     "Ring 1",
     "Ring 2",
