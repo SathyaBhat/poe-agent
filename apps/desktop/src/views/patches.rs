@@ -6,7 +6,7 @@ use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::scroll::ScrollableElement as _;
-use gpui_kit::component::{Disableable as _, h_flex, v_flex};
+use gpui_kit::component::{Disableable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 
@@ -244,7 +244,17 @@ impl Render for PatchesView {
             } else {
                 (p.neutral, IconName::Info)
             };
-            page = page.child(banner(tone, name, notice.text.clone(), None));
+            let dismiss = Button::new("dismiss-notice")
+                .ghost()
+                .small()
+                .icon(IconName::Close)
+                .tooltip("Dismiss")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.notice = None;
+                    cx.notify();
+                }))
+                .into_any_element();
+            page = page.child(banner(tone, name, notice.text.clone(), Some(dismiss)));
         }
         page.child(
             h_flex()
@@ -490,10 +500,10 @@ impl PatchesView {
             body = body.child(
                 h_flex()
                     .gap_3()
-                    .child(stat(d.buffs, "Buffs", p.buff, p))
-                    .child(stat(d.nerfs, "Nerfs", p.nerf, p))
-                    .child(stat(d.reworks, "Reworks", p.rework, p))
-                    .child(stat(d.fixes, "Fixes", p.fix, p)),
+                    .child(stat(d.buffs, "Buff", "Buffs", p.buff, p))
+                    .child(stat(d.nerfs, "Nerf", "Nerfs", p.nerf, p))
+                    .child(stat(d.reworks, "Rework", "Reworks", p.rework, p))
+                    .child(stat(d.fixes, "Fix", "Fixes", p.fix, p)),
             );
         }
 
@@ -680,7 +690,8 @@ impl PatchesView {
     }
 }
 
-fn stat(count: usize, label: &'static str, tone: Tone, p: &Palette) -> Div {
+fn stat(count: usize, one: &'static str, many: &'static str, tone: Tone, p: &Palette) -> Div {
+    let label = if count == 1 { one } else { many };
     v_flex()
         .flex_1()
         .gap_1()

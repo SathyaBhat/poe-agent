@@ -39,10 +39,6 @@ pub struct Summary {
 #[derive(Debug, Clone, Deserialize)]
 pub struct Area {
     pub area: String,
-    #[serde(default)]
-    pub buffs: usize,
-    #[serde(default)]
-    pub nerfs: usize,
     /// Group key ("buffs", "nerfs", ...) to its changes.
     #[serde(default)]
     pub groups: BTreeMap<String, Vec<Change>>,
@@ -165,8 +161,10 @@ impl Summary {
     pub fn digest(&self) -> Digest {
         let mut digest = Digest::default();
         for area in &self.areas {
-            digest.buffs += area.buffs;
-            digest.nerfs += area.nerfs;
+            // From the groups, not the area's own counts: older servers counted a fix marked
+            // as a buff as both.
+            digest.buffs += area.group_len("buffs");
+            digest.nerfs += area.group_len("nerfs");
             digest.reworks += area.group_len("reworks");
             digest.fixes += area.group_len("fixes");
             digest.total += area.item_count();
@@ -209,8 +207,8 @@ mod tests {
                                 "summary": "More damage.", "raw_line": "raw" }],
                     "nerfs": [{ "line": 2, "entities": ["Comet"], "direction": "nerf",
                                 "summary": "Slower.", "raw_line": "raw" }] } },
-                { "area": "bug_fixes", "buffs": 0, "nerfs": 0, "groups": {
-                    "fixes": [{ "line": 3, "entities": [], "direction": "neutral",
+                { "area": "bug_fixes", "buffs": 1, "nerfs": 0, "groups": {
+                    "fixes": [{ "line": 3, "entities": [], "direction": "buff",
                                 "summary": "Fixed a crash.", "raw_line": "raw" },
                               { "line": 4, "entities": [], "direction": "something_new",
                                 "summary": "Fixed another.", "raw_line": "raw" }] } }

@@ -223,23 +223,21 @@ pub fn summarize(
             nerfs: 0,
             groups: BTreeMap::new(),
         });
-        match change.direction {
-            Direction::Buff => entry.buffs += 1,
-            Direction::Nerf => entry.nerfs += 1,
+        // Count by group, so a fix marked as a buff counts as a fix only.
+        let group = group_of(change);
+        match group {
+            Group::Buffs => entry.buffs += 1,
+            Group::Nerfs => entry.nerfs += 1,
             _ => {}
         }
-        entry
-            .groups
-            .entry(group_of(change))
-            .or_default()
-            .push(SummaryItem {
-                line: change.line,
-                entities: change.entities.iter().map(|e| e.name.clone()).collect(),
-                direction: change.direction,
-                summary: change.summary.clone(),
-                raw_line: change.raw_line.clone(),
-                section_path: change.section_path.clone(),
-            });
+        entry.groups.entry(group).or_default().push(SummaryItem {
+            line: change.line,
+            entities: change.entities.iter().map(|e| e.name.clone()).collect(),
+            direction: change.direction,
+            summary: change.summary.clone(),
+            raw_line: change.raw_line.clone(),
+            section_path: change.section_path.clone(),
+        });
     }
 
     // Line numbers run through the sections in order, as in `lines_of`.
@@ -496,6 +494,28 @@ mod tests {
                 .collect(),
             notes: vec![],
         }
+    }
+
+    #[test]
+    fn fixes_do_not_count_as_buffs_or_nerfs() {
+        let path = ["P", "Bug Fixes"];
+        let extraction = Extraction {
+            changes: vec![
+                change(0, &path, ChangeKind::Fixed, Direction::Buff),
+                change(1, &path, ChangeKind::Fixed, Direction::Nerf),
+            ],
+            report: ExtractionReport::default(),
+        };
+        let summary = summarize(
+            "P",
+            None,
+            &[section(&path, 2)],
+            &ParseReport::default(),
+            &extraction,
+        );
+        let area = &summary.areas[0];
+        assert_eq!((area.buffs, area.nerfs), (0, 0));
+        assert_eq!(area.groups[&Group::Fixes].len(), 2);
     }
 
     #[test]
