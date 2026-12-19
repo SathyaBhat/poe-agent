@@ -1,7 +1,8 @@
 //! Agent tools. Tools do the arithmetic so the model never has to, and look up game facts so it
 //! doesn't guess them.
 
-use poe_sources::wiki::{Lookup, WikiClient};
+use poe_sources::poe2db::{Lookup as DbLookup, Poe2DbClient};
+use poe_sources::wiki::{Lookup as WikiLookup, WikiClient};
 use serde::Serialize;
 use strands::{ToolError, tool, tools};
 
@@ -63,35 +64,55 @@ pub async fn check_resistance(
     Ok(resistance_status(total, max_resistance))
 }
 
-/// Game facts from the community PoE 2 wiki.
-pub struct Wiki {
-    client: WikiClient,
+/// Game facts from the community PoE 2 wiki and from poe2db.
+pub struct Lookups {
+    wiki: WikiClient,
+    db: Poe2DbClient,
 }
 
-impl Wiki {
-    pub fn new(client: WikiClient) -> Self {
-        Self { client }
+impl Lookups {
+    pub fn new(wiki: WikiClient, db: Poe2DbClient) -> Self {
+        Self { wiki, db }
     }
 }
 
+fn check_name(name: &str) -> Result<&str, ToolError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 100 {
+        return Err(ToolError::msg("name must be 1 to 100 characters"));
+    }
+    Ok(name)
+}
+
 #[tools]
-impl Wiki {
+impl Lookups {
     /// Looks up a Path of Exile 2 skill gem, support gem, unique item, base type, ascendancy or
-    /// mechanic on the community wiki (poe2wiki.net) and returns its description and stats. Call
-    /// it for any name you don't know for certain, before saying you don't recognise it. Returns
+    /// mechanic on the community wiki (poe2wiki.net) and returns how it works. Call it for any
+    /// name you don't know for certain, before saying you don't recognise it. Returns
     /// `not_found` with similar page titles when no page matches; look one of those up if it
-    /// fits.
+    /// fits. For exact numbers, follow up with lookup_poe2db using the title this returns.
     #[tool]
     pub async fn lookup_wiki(
         &self,
+        /// The in-game name, for example "Soulrend" or "Rending Staff".
+        name: String,
+    ) -> Result<WikiLookup, ToolError> {
+        Ok(self.wiki.lookup(check_name(&name)?).await?)
+    }
+
+    /// Looks up exact Path of Exile 2 numbers on poe2db.tw, which reads them from the game files:
+    /// a gem's tags, cast time, cost, requirements and damage at every level, or a base type's
+    /// or unique's requirements and modifiers. Use it when the answer depends on numbers. The
+    /// name must be spelled exactly as in game ("Soulrend", not "Soul Rend"); if it returns
+    /// `not_found`, find the right spelling with lookup_wiki first. `levels` is a table: a
+    /// header row, then one row per gem level.
+    #[tool]
+    pub async fn lookup_poe2db(
+        &self,
         /// The exact in-game name, for example "Soulrend" or "Rending Staff".
         name: String,
-    ) -> Result<Lookup, ToolError> {
-        let name = name.trim();
-        if name.is_empty() || name.chars().count() > 100 {
-            return Err(ToolError::msg("name must be 1 to 100 characters"));
-        }
-        Ok(self.client.lookup(name).await?)
+    ) -> Result<DbLookup, ToolError> {
+        Ok(self.db.lookup(check_name(&name)?).await?)
     }
 }
 

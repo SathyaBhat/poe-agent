@@ -2,7 +2,9 @@
 //! time.
 
 use agent::bedrock::{self, ModelChoice};
+use agent::tools::Lookups;
 use agent::{AgentEvent, ChatAgent, Reply, StrandsAgent};
+use poe_sources::poe2db::Poe2DbClient;
 use poe_sources::wiki::WikiClient;
 use tokio::sync::mpsc;
 
@@ -12,8 +14,9 @@ const SYSTEM_PROMPT: &str = "You are a Path of Exile 2 assistant. Be brief. Use 
 resistances come up, call check_resistance for each element instead of doing the arithmetic \
 yourself. A message can start with a <character> block: that is the player's current gear, \
 skills and guide, so answer questions about their items and gems from it instead of asking for \
-them. Path of Exile 2 changes often and you may not know a gem, item or mechanic, so call \
-lookup_wiki for any name you aren't sure of before answering, and say when the wiki had nothing.";
+them. Path of Exile 2 changes often and you may not know a gem, item or mechanic, so look up any name \
+you aren't sure of before answering: lookup_wiki explains how a thing works, and lookup_poe2db \
+gives exact numbers such as a gem's damage per level. Say when neither had anything.";
 
 const USER_AGENT: &str = concat!(
     "poe-agent-desktop/",
@@ -77,10 +80,10 @@ async fn run(
         region = bedrock::REGION,
         "agent ready"
     );
-    let wiki = WikiClient::new(USER_AGENT)
-        .inspect_err(|error| tracing::warn!(%error, "wiki lookups are off"))
+    let lookups = lookups()
+        .inspect_err(|error| tracing::warn!(%error, "lookups are off"))
         .ok();
-    let mut agent = match StrandsAgent::new(model, SYSTEM_PROMPT, wiki) {
+    let mut agent = match StrandsAgent::new(model, SYSTEM_PROMPT, lookups) {
         Ok(agent) => agent,
         Err(error) => {
             let _ = events.send(WorkerEvent::Failed(error.to_string()));
@@ -111,6 +114,12 @@ async fn run(
     if let Err(error) = agent.shutdown().await {
         tracing::warn!(%error, "agent shutdown");
     }
+}
+
+fn lookups() -> Result<Lookups, String> {
+    let wiki = WikiClient::new(USER_AGENT).map_err(|e| e.to_string())?;
+    let db = Poe2DbClient::new(USER_AGENT).map_err(|e| e.to_string())?;
+    Ok(Lookups::new(wiki, db))
 }
 
 fn log_metrics(reply: &Reply) {

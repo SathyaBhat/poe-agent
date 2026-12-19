@@ -4,12 +4,11 @@ use std::time::Instant;
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use poe_sources::wiki::WikiClient;
 use strands::types::ToolResultStatus;
 use strands::{Agent, AgentResult, AgentStreamEvent};
 use strands::{ModelSource, ToolSource};
 
-use crate::tools::Wiki;
+use crate::tools::Lookups;
 
 use crate::{AgentError, AgentEvent, ChatAgent, Reply, TokenUsage};
 
@@ -19,16 +18,16 @@ pub struct StrandsAgent {
 }
 
 impl StrandsAgent {
-    /// Builds an agent on `model` with the poe-agent tools and `system_prompt`. With `wiki`, the
-    /// agent can look up gems, items and mechanics.
+    /// Builds an agent on `model` with the poe-agent tools and `system_prompt`. With `lookups`,
+    /// the agent can look up gems, items and mechanics.
     pub fn new(
         model: impl Into<ModelSource>,
         system_prompt: &str,
-        wiki: Option<WikiClient>,
+        lookups: Option<Lookups>,
     ) -> Result<Self, AgentError> {
         let mut tools: Vec<ToolSource> = vec![crate::tools::CheckResistance.into()];
-        if let Some(client) = wiki {
-            tools.extend(Arc::new(Wiki::new(client)).tools());
+        if let Some(lookups) = lookups {
+            tools.extend(Arc::new(lookups).tools());
         }
         let agent = Agent::builder()
             .model(model)
