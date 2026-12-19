@@ -15,6 +15,7 @@ dirs = "7.0.0"
 gpui-kit = "=0.13.0"
 keyring = { version = "3", features = ["windows-native"] }
 pob = { path = "../../crates/pob" }
+poe-sources = { path = "../../crates/poe-sources" }
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
@@ -22,6 +23,9 @@ thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber = { version = "0.3.23", default-features = false, features = ["env-filter", "fmt", "ansi"] }
+
+[build-dependencies]
+embed-resource = "3.0.12"
 
 [lints]
 workspace = true

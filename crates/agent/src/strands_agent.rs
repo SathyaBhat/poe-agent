@@ -1,11 +1,15 @@
 use std::collections::HashMap;
+use std::sync::Arc;
 use std::time::Instant;
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use strands::ModelSource;
+use poe_sources::wiki::WikiClient;
 use strands::types::ToolResultStatus;
 use strands::{Agent, AgentResult, AgentStreamEvent};
+use strands::{ModelSource, ToolSource};
+
+use crate::tools::Wiki;
 
 use crate::{AgentError, AgentEvent, ChatAgent, Reply, TokenUsage};
 
@@ -15,12 +19,21 @@ pub struct StrandsAgent {
 }
 
 impl StrandsAgent {
-    /// Builds an agent on `model` with the poe-agent tools and `system_prompt`.
-    pub fn new(model: impl Into<ModelSource>, system_prompt: &str) -> Result<Self, AgentError> {
+    /// Builds an agent on `model` with the poe-agent tools and `system_prompt`. With `wiki`, the
+    /// agent can look up gems, items and mechanics.
+    pub fn new(
+        model: impl Into<ModelSource>,
+        system_prompt: &str,
+        wiki: Option<WikiClient>,
+    ) -> Result<Self, AgentError> {
+        let mut tools: Vec<ToolSource> = vec![crate::tools::CheckResistance.into()];
+        if let Some(client) = wiki {
+            tools.extend(Arc::new(Wiki::new(client)).tools());
+        }
         let agent = Agent::builder()
             .model(model)
             .system_prompt(system_prompt)
-            .tools([crate::tools::CheckResistance])
+            .tools(tools)
             .printer(false)
             .build()?;
         Ok(Self { agent })
@@ -127,7 +140,7 @@ mod tests {
             .with_usage(Usage::new(100, 20, 120)),
             MockTurn::text("Fire is 15 short of the cap.").with_usage(Usage::new(150, 10, 160)),
         ]);
-        let mut agent = StrandsAgent::new(model.clone(), "test").unwrap();
+        let mut agent = StrandsAgent::new(model.clone(), "test", None).unwrap();
 
         let mut events = Vec::new();
         let reply = agent

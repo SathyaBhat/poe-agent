@@ -191,9 +191,98 @@ impl Character {
             .unwrap_or_default()
     }
 
-    /// "Stormweaver 94", or just the class when no build has a level.
+    /// The name of the character's guide, the first Build Planner file among its builds.
+    pub fn guide_name(&self) -> Option<&str> {
+        self.builds
+            .iter()
+            .find(|b| b.is_plan())
+            .map(|b| b.name.as_str())
+    }
+
+    /// What the chat agent knows about the character: every build as plain text.
+    pub fn context(&self) -> String {
+        use std::fmt::Write as _;
+        let mut out = format!("Character: {}\n", self.name);
+        for build in &self.builds {
+            match &build.kind {
+                Kind::Gear { summary, report } => {
+                    let _ = writeln!(
+                        out,
+                        "\n## The player's build (PoB export): {}\n{} {}, level {}",
+                        build.name, summary.class_name, summary.ascendancy, summary.level
+                    );
+                    let r = report.resistances;
+                    let _ = writeln!(
+                        out,
+                        "Resistance totals before the endgame penalty: fire {}, cold {}, \
+                         lightning {}, chaos {}",
+                        r.fire, r.cold, r.lightning, r.chaos
+                    );
+                    out.push_str("\n### Equipped items\n");
+                    for equipped in &summary.items {
+                        let item = &equipped.item;
+                        let _ = writeln!(
+                            out,
+                            "\n{}: {} ({}, {})",
+                            equipped.slot,
+                            item.name,
+                            item.rarity.as_str(),
+                            item.base_type
+                        );
+                        for line in item.implicits.iter().chain(&item.explicits) {
+                            let _ = writeln!(out, "- {}", line.text);
+                        }
+                    }
+                    out.push_str("\n### Skills (main gem: supports)\n");
+                    for group in &summary.skill_groups {
+                        let supports: Vec<_> =
+                            group.supports.iter().map(|g| g.name.as_str()).collect();
+                        let _ = writeln!(
+                            out,
+                            "- {} level {}{}: {}",
+                            group.skill.name,
+                            group.skill.level,
+                            if group.enabled { "" } else { " (disabled)" },
+                            supports.join(", ")
+                        );
+                    }
+                }
+                Kind::Plan(plan) => {
+                    let _ = writeln!(out, "\n## The guide the player follows: {}", plan.name);
+                    for skill in &plan.skills {
+                        let supports: Vec<_> =
+                            skill.supports.iter().map(|s| gem_name(&s.id)).collect();
+                        let _ = writeln!(out, "- {}: {}", gem_name(&skill.id), supports.join(", "));
+                    }
+                    for slot in &plan.slots {
+                        let advice = slot.text.as_deref().unwrap_or("").trim();
+                        if slot.unique_name.is_none() && advice.is_empty() {
+                            continue;
+                        }
+                        let _ = writeln!(
+                            out,
+                            "\n{}{}\n{advice}",
+                            pob::compare::slot_label(slot),
+                            slot.unique_name
+                                .as_ref()
+                                .map(|u| format!(": {u}"))
+                                .unwrap_or_default()
+                        );
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// "Stormweaver 94" from the first gear build, else the first build's class.
     pub fn summary_line(&self) -> String {
-        let Some(first) = self.builds.first() else {
+        let Some(first) = self
+            .builds
+            .iter()
+            .find(|b| !b.is_plan())
+            .or_else(|| self.builds.first())
+        else {
             return String::new();
         };
         match first.level() {
@@ -206,6 +295,9 @@ impl Character {
 /// Adds a build to the character with this name (any letter case), creating the character if
 /// needed. Returns the character and build indexes. A build with the same source is not added
 /// twice, and a build whose name is taken gets a number.
+///
+/// The first gear build renames a character that was named after its guide's class, since the
+/// export names the character's actual ascendancy.
 pub fn add_build(
     characters: &mut Vec<Character>,
     name: &str,
@@ -235,8 +327,24 @@ pub fn add_build(
         build.name = format!("{base} ({number})");
         number += 1;
     }
+    let rename = (!build.is_plan()
+        && !builds.iter().any(|b| !b.is_plan())
+        && builds
+            .iter()
+            .any(|b| b.is_plan() && b.default_character_name().eq_ignore_ascii_case(name)))
+    .then(|| build.default_character_name());
     builds.push(build);
-    (index, builds.len() - 1)
+    let added = builds.len() - 1;
+    if let Some(new_name) = rename {
+        let taken = characters
+            .iter()
+            .enumerate()
+            .any(|(i, c)| i != index && c.name.eq_ignore_ascii_case(&new_name));
+        if !taken && new_name != "Character" {
+            characters[index].name = new_name;
+        }
+    }
+    (index, added)
 }
 
 /// Removes a build, and its character when that was the last build.
@@ -406,6 +514,7 @@ Implicits: 0
             add_build(&mut characters, "Stormweaver", pob_build()),
             (0, 0)
         );
+        assert_eq!(characters[0].guide_name(), None);
         // Same source again: not added twice.
         assert_eq!(
             add_build(&mut characters, "stormweaver", pob_build()),
@@ -427,6 +536,35 @@ Implicits: 0
         assert_eq!(characters.len(), 2);
         assert_eq!(characters[0].summary_line(), "Stormweaver 90");
         assert_eq!(characters[0].initial(), "S");
+        assert_eq!(characters[0].guide_name(), Some("Earthquake Warrior"));
+    }
+
+    #[test]
+    fn context_lists_gear_skills_and_guide_advice() {
+        let mut characters = Vec::new();
+        add_build(&mut characters, "Mine", pob_build());
+        add_build(&mut characters, "Mine", plan_build());
+        let context = characters[0].context();
+        assert!(context.contains("Character: Mine"), "{context}");
+        assert!(context.contains("Ball Lightning level"), "{context}");
+        assert!(context.contains("Kalandra's Touch"), "{context}");
+        assert!(context.contains("+# to maximum Life"), "{context}");
+    }
+
+    #[test]
+    fn a_gear_build_renames_a_character_named_after_its_guide() {
+        let mut characters = Vec::new();
+        add_build(&mut characters, "Titan", plan_build());
+        assert_eq!(characters[0].summary_line(), "Titan");
+        assert_eq!(add_build(&mut characters, "titan", pob_build()), (0, 1));
+        assert_eq!(characters[0].name, "Stormweaver");
+        assert_eq!(characters[0].summary_line(), "Stormweaver 90");
+
+        // A name the user chose stays.
+        let mut characters = Vec::new();
+        add_build(&mut characters, "Mine", plan_build());
+        add_build(&mut characters, "Mine", pob_build());
+        assert_eq!(characters[0].name, "Mine");
     }
 
     #[test]

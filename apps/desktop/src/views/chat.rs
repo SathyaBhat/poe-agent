@@ -46,6 +46,9 @@ pub struct ChatView {
     input: Entity<TextareaState>,
     /// The character the chat is about, shown in the header.
     scope: Option<String>,
+    /// The character's builds as text, and whether the agent has seen this version yet.
+    context: Option<String>,
+    context_sent: bool,
     messages: Vec<ChatMessage>,
     scroller: Entity<MessageScrollerState>,
     /// The assistant message being streamed, by index into `messages`.
@@ -99,6 +102,8 @@ impl ChatView {
             model,
             input,
             scope: None,
+            context: None,
+            context_sent: false,
             messages: Vec::new(),
             scroller: cx.new(|cx| MessageScrollerState::new(0, cx)),
             streaming: None,
@@ -110,8 +115,19 @@ impl ChatView {
         }
     }
 
-    pub fn set_scope(&mut self, scope: Option<String>, cx: &mut Context<Self>) {
+    /// Sets the character the chat is about. `context` describes its builds and goes to the agent
+    /// with the next message whenever it changes.
+    pub fn set_scope(
+        &mut self,
+        scope: Option<String>,
+        context: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         self.scope = scope;
+        if context != self.context {
+            self.context = context;
+            self.context_sent = false;
+        }
         cx.notify();
     }
 
@@ -135,10 +151,15 @@ impl ChatView {
         if self.busy || prompt.is_empty() {
             return;
         }
-        if self.prompts.send(prompt.clone()).is_err() {
+        let message = match self.context.as_deref().filter(|_| !self.context_sent) {
+            Some(context) => with_context(context, &prompt),
+            None => prompt.clone(),
+        };
+        if self.prompts.send(message).is_err() {
             self.push(Role::Note, "**Error:** the agent thread has stopped.", cx);
             return;
         }
+        self.context_sent = true;
         self.input
             .update(cx, |input, cx| input.set_value("", window, cx));
         self.push(Role::User, &prompt, cx);
@@ -392,5 +413,27 @@ fn render_message(message: &ChatMessage, p: &Palette, _cx: &App) -> AnyElement {
             .text_color(p.muted)
             .child(body)
             .into_any_element(),
+    }
+}
+
+/// The message the agent gets when the character's builds are new to it: the builds first, then
+/// what the user typed. The transcript shows only what the user typed.
+fn with_context(context: &str, prompt: &str) -> String {
+    format!(
+        "<character>\nThis is the player's character as the app knows it. It replaces any \
+         character described earlier.\n\n{context}</character>\n\n{prompt}"
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_context;
+
+    #[test]
+    fn context_goes_before_the_prompt() {
+        let message = with_context("Character: Lich\n", "Is my weapon good?");
+        assert!(message.starts_with("<character>\n"));
+        assert!(message.contains("Character: Lich\n</character>"));
+        assert!(message.ends_with("</character>\n\nIs my weapon good?"));
     }
 }

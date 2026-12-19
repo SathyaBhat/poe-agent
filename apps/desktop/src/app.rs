@@ -152,6 +152,7 @@ impl Shell {
     fn apply_selection(&mut self, cx: &mut Context<Self>) {
         let build = self.current_build().cloned();
         let name = self.characters.get(self.selected).map(|c| c.name.clone());
+        let context = self.characters.get(self.selected).map(Character::context);
         let watch = build
             .as_ref()
             .map(BuildEntry::watch_names)
@@ -162,7 +163,8 @@ impl Shell {
         self.patches.update(cx, |view, cx| {
             view.set_watch(name.clone().unwrap_or_default(), watch, cx);
         });
-        self.chat.update(cx, |view, cx| view.set_scope(name, cx));
+        self.chat
+            .update(cx, |view, cx| view.set_scope(name, context, cx));
         cx.notify();
     }
 
@@ -574,10 +576,22 @@ impl Shell {
                             .flex_1()
                             .min_w_0()
                             .child(
-                                div()
-                                    .font_weight(FontWeight::SEMIBOLD)
-                                    .truncate()
-                                    .child(character.name.clone()),
+                                h_flex()
+                                    .gap_1()
+                                    .min_w_0()
+                                    .child(
+                                        div()
+                                            .flex_none()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .child(character.name.clone()),
+                                    )
+                                    .children(character.guide_name().map(|guide| {
+                                        div()
+                                            .min_w_0()
+                                            .text_color(p.muted)
+                                            .truncate()
+                                            .child(format!("({guide})"))
+                                    })),
                             )
                             .child(
                                 div()

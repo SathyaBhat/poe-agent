@@ -1,4 +1,5 @@
-//! Patch notes, poe.ninja and trade API clients.
+//! Patch notes, poe.ninja, trade API and wiki clients.
 
 pub mod patch_notes;
 pub mod patch_sections;
+pub mod wiki;

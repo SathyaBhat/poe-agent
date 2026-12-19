@@ -3,12 +3,23 @@
 
 use agent::bedrock::{self, ModelChoice};
 use agent::{AgentEvent, ChatAgent, Reply, StrandsAgent};
+use poe_sources::wiki::WikiClient;
 use tokio::sync::mpsc;
 
-/// The same prompt as the P0.3 console spike, so the two can be compared.
+/// The same prompt as the P0.3 console spike, plus what the desktop adds: the character context
+/// and the wiki tool.
 const SYSTEM_PROMPT: &str = "You are a Path of Exile 2 assistant. Be brief. Use Markdown. When \
 resistances come up, call check_resistance for each element instead of doing the arithmetic \
-yourself.";
+yourself. A message can start with a <character> block: that is the player's current gear, \
+skills and guide, so answer questions about their items and gems from it instead of asking for \
+them. Path of Exile 2 changes often and you may not know a gem, item or mechanic, so call \
+lookup_wiki for any name you aren't sure of before answering, and say when the wiki had nothing.";
+
+const USER_AGENT: &str = concat!(
+    "poe-agent-desktop/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://github.com/SathyaBhat/poe-agent)"
+);
 
 const MAX_TOKENS: u64 = 4096;
 
@@ -66,7 +77,10 @@ async fn run(
         region = bedrock::REGION,
         "agent ready"
     );
-    let mut agent = match StrandsAgent::new(model, SYSTEM_PROMPT) {
+    let wiki = WikiClient::new(USER_AGENT)
+        .inspect_err(|error| tracing::warn!(%error, "wiki lookups are off"))
+        .ok();
+    let mut agent = match StrandsAgent::new(model, SYSTEM_PROMPT, wiki) {
         Ok(agent) => agent,
         Err(error) => {
             let _ = events.send(WorkerEvent::Failed(error.to_string()));

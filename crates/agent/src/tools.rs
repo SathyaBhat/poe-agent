@@ -1,7 +1,9 @@
-//! Agent tools. Tools do the arithmetic so the model never has to.
+//! Agent tools. Tools do the arithmetic so the model never has to, and look up game facts so it
+//! doesn't guess them.
 
+use poe_sources::wiki::{Lookup, WikiClient};
 use serde::Serialize;
-use strands::{ToolError, tool};
+use strands::{ToolError, tool, tools};
 
 /// Elemental resistance penalty in PoE 2 endgame, in percentage points.
 pub const ENDGAME_RESISTANCE_PENALTY: i32 = 60;
@@ -59,6 +61,38 @@ pub async fn check_resistance(
         )));
     }
     Ok(resistance_status(total, max_resistance))
+}
+
+/// Game facts from the community PoE 2 wiki.
+pub struct Wiki {
+    client: WikiClient,
+}
+
+impl Wiki {
+    pub fn new(client: WikiClient) -> Self {
+        Self { client }
+    }
+}
+
+#[tools]
+impl Wiki {
+    /// Looks up a Path of Exile 2 skill gem, support gem, unique item, base type, ascendancy or
+    /// mechanic on the community wiki (poe2wiki.net) and returns its description and stats. Call
+    /// it for any name you don't know for certain, before saying you don't recognise it. Returns
+    /// `not_found` with similar page titles when no page matches; look one of those up if it
+    /// fits.
+    #[tool]
+    pub async fn lookup_wiki(
+        &self,
+        /// The exact in-game name, for example "Soulrend" or "Rending Staff".
+        name: String,
+    ) -> Result<Lookup, ToolError> {
+        let name = name.trim();
+        if name.is_empty() || name.chars().count() > 100 {
+            return Err(ToolError::msg("name must be 1 to 100 characters"));
+        }
+        Ok(self.client.lookup(name).await?)
+    }
 }
 
 #[cfg(test)]

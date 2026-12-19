@@ -57,7 +57,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         region = bedrock::REGION,
         "starting"
     );
-    let mut agent = StrandsAgent::new(model, SYSTEM_PROMPT)?;
+    let mut agent = StrandsAgent::new(model, SYSTEM_PROMPT, None)?;
 
     if prompt.is_empty() {
         println!("Chat with the agent. An empty line exits.");

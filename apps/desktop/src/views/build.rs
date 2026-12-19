@@ -361,24 +361,34 @@ impl BuildView {
                 .child(div().text_color(p.muted).child(subtitle)),
         );
 
+        let modifiers = panel(p)
+            .p_5()
+            .flex()
+            .flex_col()
+            .gap_2p5()
+            .children(mods(&item.implicits, p.muted))
+            .children(
+                (!item.implicits.is_empty() && !item.explicits.is_empty())
+                    .then(|| div().h_px().bg(p.border)),
+            )
+            .children(mods(&item.explicits, p.text))
+            .children(
+                (item.implicits.is_empty() && item.explicits.is_empty())
+                    .then(|| div().text_color(p.muted).child("No modifiers")),
+            );
         body = body.child(
-            v_flex().gap_3().child(kicker("Modifiers", p.faint)).child(
-                panel(p)
-                    .p_5()
-                    .flex()
-                    .flex_col()
-                    .gap_2p5()
-                    .children(mods(&item.implicits, p.muted))
-                    .children(
-                        (!item.implicits.is_empty() && !item.explicits.is_empty())
-                            .then(|| div().h_px().bg(p.border)),
-                    )
-                    .children(mods(&item.explicits, p.text))
-                    .children(
-                        (item.implicits.is_empty() && item.explicits.is_empty())
-                            .then(|| div().text_color(p.muted).child("No modifiers")),
-                    ),
-            ),
+            match self.guide_section(&equipped.slot, &summary.items, p) {
+                // Your item on the left, the guide's advice for the slot on the right.
+                Some((title, guide)) => h_flex()
+                    .gap_4()
+                    .items_stretch()
+                    .child(side_column(kicker("Your item", p.faint), modifiers))
+                    .child(side_column(kicker(title, p.faint), guide)),
+                None => v_flex()
+                    .gap_3()
+                    .child(kicker("Modifiers", p.faint))
+                    .child(modifiers),
+            },
         );
 
         if !item_report.issues.is_empty() {
@@ -407,10 +417,6 @@ impl BuildView {
                             })),
                     ),
             );
-        }
-
-        if let Some(section) = self.guide_section(&equipped.slot, &summary.items, p) {
-            body = body.child(section);
         }
 
         if !item_report.recommended.is_empty() {
@@ -505,32 +511,40 @@ impl BuildView {
         }
     }
 
-    /// "The guide says" for a worn slot: the unique it names and which advised affixes the item
-    /// has.
-    fn guide_section(&self, slot: &str, worn: &[EquippedItem], p: &Palette) -> Option<Div> {
+    /// The guide's heading and panel for a worn slot: the unique it names and which advised
+    /// affixes the item has.
+    fn guide_section(
+        &self,
+        slot: &str,
+        worn: &[EquippedItem],
+        p: &Palette,
+    ) -> Option<(String, Div)> {
         let plan = self.guide()?;
         let name = self.partner.as_ref().map(|b| b.name.clone())?;
+        let title = format!("Guide: {name}");
         let Some(hint) = find_hint(plan, slot) else {
-            return Some(
-                v_flex()
-                    .gap_3()
-                    .child(kicker(format!("Guide: {name}"), p.faint))
-                    .child(
-                        panel(p)
-                            .p_5()
-                            .text_color(p.muted)
-                            .child("The guide has nothing for this slot."),
-                    ),
-            );
+            return Some((
+                title,
+                panel(p)
+                    .p_5()
+                    .text_color(p.muted)
+                    .child("The guide has nothing for this slot."),
+            ));
         };
         let comparison = compare_slot(hint, worn);
-        Some(
-            v_flex()
-                .gap_3()
-                .child(kicker(format!("Guide: {name}"), p.faint))
-                .child(comparison_panel(&comparison, hint, p)),
-        )
+        Some((title, comparison_panel(&comparison, hint, p)))
     }
+}
+
+/// One side of the item and guide comparison: a heading over a panel, with the panel filling
+/// the height so both sides line up.
+fn side_column(heading: Div, body: Div) -> Div {
+    v_flex()
+        .flex_1()
+        .min_w_0()
+        .gap_3()
+        .child(heading)
+        .child(body.flex_1())
 }
 
 /// What the guide asks for in a slot, with a check beside each thing the item has.
