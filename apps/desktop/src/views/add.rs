@@ -1,5 +1,6 @@
 //! The page that adds a build: paste a Path of Building code, paste a pobb.in link, or choose a
-//! PoE2 Build Planner `.build` file. The page checks the build before it is added.
+//! PoE2 Build Planner `.build` file. The page checks the build before it is added. It also
+//! updates a PoB build with a newer code, in place of removing it and adding it again.
 
 use std::path::PathBuf;
 
@@ -22,6 +23,8 @@ const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
 pub enum AddEvent {
     /// A checked build and the character name to put it under.
     Add { name: String, build: BuildEntry },
+    /// A checked PoB build to replace the build the page was opened to update.
+    Replace { build: BuildEntry },
 }
 
 enum Status {
@@ -38,6 +41,9 @@ pub struct AddView {
     status: Status,
     /// The character a build is being added to, when the page was opened from one.
     character: Option<String>,
+    /// The build being updated, when the page was opened to update one. The page then takes
+    /// only a PoB code or link.
+    replacing: Option<String>,
     /// Bumped on every attempt, so a slow reply to an old one is ignored.
     attempt: u64,
     _subscriptions: Vec<Subscription>,
@@ -66,6 +72,7 @@ impl AddView {
             name,
             status: Status::Idle,
             character: None,
+            replacing: None,
             attempt: 0,
             _subscriptions: vec![subscription],
         }
@@ -82,7 +89,21 @@ impl AddView {
         self.name
             .update(cx, |input, cx| input.set_value(name, window, cx));
         self.character = character.map(str::to_owned);
+        self.replacing = None;
         cx.notify();
+    }
+
+    /// Clears the page to update `build` with a newer PoB code.
+    pub fn reset_for_update(
+        &mut self,
+        character: &str,
+        build: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.reset(Some(character), window, cx);
+        self.replacing = Some(build.to_owned());
+        self.code.update(cx, |input, cx| input.focus(window, cx));
     }
 
     fn busy(&self) -> bool {
@@ -172,6 +193,14 @@ impl AddView {
     /// Checks the build, then hands it to the shell.
     fn finish(&mut self, source: Source, name: Option<String>, cx: &mut Context<Self>) {
         match BuildEntry::from_source(source) {
+            Ok(build) if self.replacing.is_some() => {
+                if build.is_plan() {
+                    return self.fail("Paste a Path of Building code or a pobb.in link.", cx);
+                }
+                self.status = Status::Idle;
+                cx.notify();
+                cx.emit(AddEvent::Replace { build });
+            }
             Ok(build) => {
                 let name = name.unwrap_or_else(|| build.default_character_name());
                 self.status = Status::Idle;
@@ -239,6 +268,34 @@ impl Render for AddView {
             ),
         };
 
+        if let Some(build) = &self.replacing {
+            return v_flex()
+                .size_full()
+                .child(page_header(
+                    format!("Update {build}"),
+                    "Paste a newer code for this build. It replaces the current one, and the \
+                     character's other builds stay as they are."
+                        .to_owned(),
+                    None,
+                    &p,
+                ))
+                .child(
+                    div().flex_1().min_h_0().child(
+                        v_flex().size_full().overflow_y_scrollbar().child(
+                            v_flex()
+                                .w_full()
+                                .max_w(px(760.))
+                                .px_8()
+                                .py_6()
+                                .gap_6()
+                                .child(self.paste_section(&p, busy, cx))
+                                .children(status),
+                        ),
+                    ),
+                )
+                .into_any_element();
+        }
+
         v_flex()
             .size_full()
             .child(page_header(
@@ -281,6 +338,7 @@ impl Render for AddView {
                     ),
                 ),
             )
+            .into_any_element()
     }
 }
 
@@ -305,8 +363,16 @@ impl AddView {
                         h_flex().child(
                             Button::new("add-pasted")
                                 .primary()
-                                .icon(IconName::Plus)
-                                .label("Add build")
+                                .icon(if self.replacing.is_some() {
+                                    IconName::RefreshCw
+                                } else {
+                                    IconName::Plus
+                                })
+                                .label(if self.replacing.is_some() {
+                                    "Update build"
+                                } else {
+                                    "Add build"
+                                })
                                 .loading(busy)
                                 .disabled(busy)
                                 .on_click(cx.listener(|this, _, window, cx| {

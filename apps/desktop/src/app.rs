@@ -10,7 +10,9 @@ use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::*;
 use tokio::runtime::Handle;
 
-use crate::data::characters::{BuildEntry, Character, add_build, remove_build, save_to};
+use crate::data::characters::{
+    BuildEntry, Character, add_build, remove_build, replace_build, save_to,
+};
 use crate::net::Server;
 use crate::settings::{self, Settings};
 use crate::theme::{Palette, palette};
@@ -77,9 +79,11 @@ impl Shell {
                 BuildEvent::Ask(prompt) => this.ask(prompt, window, cx),
                 BuildEvent::Remove => this.remove_selected(cx),
                 BuildEvent::Add => this.open_add(true, window, cx),
+                BuildEvent::Update => this.open_update(window, cx),
             }),
             cx.subscribe_in(&add, window, |this, _, event, _, cx| match event {
                 AddEvent::Add { name, build } => this.add(name, build.clone(), cx),
+                AddEvent::Replace { build } => this.replace_selected(build.clone(), cx),
             }),
             cx.subscribe(&patches, |this, _, event, cx| match event {
                 PatchesEvent::OpenSettings => this.go(Page::Settings, cx),
@@ -203,6 +207,33 @@ impl Shell {
         self.add
             .update(cx, |view, cx| view.reset(character.as_deref(), window, cx));
         self.go(Page::Add, cx);
+    }
+
+    /// Opens the Add page to update the selected PoB build with a newer code.
+    fn open_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(character) = self.characters.get(self.selected) else {
+            return;
+        };
+        let Some(build) = character.builds.get(self.build) else {
+            return;
+        };
+        let (character, build) = (character.name.clone(), build.name.clone());
+        self.add.update(cx, |view, cx| {
+            view.reset_for_update(&character, &build, window, cx);
+        });
+        self.go(Page::Add, cx);
+    }
+
+    /// Replaces the selected build with a newer export, shows it, and saves. The chat gets the
+    /// new gear with its next message.
+    fn replace_selected(&mut self, build: BuildEntry, cx: &mut Context<Self>) {
+        if let Err(error) = replace_build(&mut self.characters, self.selected, self.build, build) {
+            tracing::warn!(%error, "updating a build failed");
+            return self.go(Page::Build, cx);
+        }
+        self.save(cx);
+        self.apply_selection(cx);
+        self.go(Page::Build, cx);
     }
 
     /// Adds a checked build, shows it, and saves.

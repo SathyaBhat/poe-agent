@@ -28,6 +28,8 @@ pub enum BuildEvent {
     Ask(String),
     /// Remove the shown build.
     Remove,
+    /// Replace the shown PoB build with a newer code.
+    Update,
     /// Go to the page that adds a build.
     Add,
 }
@@ -202,6 +204,14 @@ impl BuildView {
                 },
                 if weak == 0 { p.buff } else { p.nerf },
             ))
+            .child(
+                Button::new("update")
+                    .outline()
+                    .icon(IconName::RefreshCw)
+                    .label("Update")
+                    .tooltip("Replace this build with a newer Path of Building code")
+                    .on_click(cx.listener(|_, _, _, cx| cx.emit(BuildEvent::Update))),
+            )
             .child(self.remove_button(cx))
             .into_any_element();
 

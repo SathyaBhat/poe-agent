@@ -363,6 +363,40 @@ pub fn remove_build(characters: &mut Vec<Character>, character: usize, build: us
     }
 }
 
+/// Replaces a PoB build with a newer export of it, keeping its place in the list. The build is
+/// renamed after the new export's main skill; a name another build has gets a number.
+pub fn replace_build(
+    characters: &mut [Character],
+    character: usize,
+    build: usize,
+    mut new: BuildEntry,
+) -> Result<(), String> {
+    if new.is_plan() {
+        return Err(
+            "That is a build file. Paste a Path of Building code or a pobb.in link.".into(),
+        );
+    }
+    let builds = characters
+        .get_mut(character)
+        .map(|c| &mut c.builds)
+        .ok_or("That character is gone.")?;
+    if builds.get(build).is_none_or(BuildEntry::is_plan) {
+        return Err("That build is gone.".into());
+    }
+    let base = new.name.clone();
+    let mut number = 2;
+    while builds
+        .iter()
+        .enumerate()
+        .any(|(i, b)| i != build && b.name.eq_ignore_ascii_case(&new.name))
+    {
+        new.name = format!("{base} ({number})");
+        number += 1;
+    }
+    builds[build] = new;
+    Ok(())
+}
+
 #[derive(Serialize, Deserialize)]
 struct Saved {
     characters: Vec<SavedCharacter>,
@@ -628,6 +662,26 @@ Implicits: 0
         add_build(&mut characters, "Me", guide);
         let builds = &characters[0].builds;
         assert_ne!(builds[0].is_plan(), builds[1].is_plan());
+    }
+
+    #[test]
+    fn replacing_a_build_keeps_its_place_and_refuses_plans() {
+        let mut characters = Vec::new();
+        add_build(&mut characters, "A", plan_build());
+        add_build(&mut characters, "A", pob_build());
+        let newer = pob::encode(&POB_XML.replace("level=\"90\"", "level=\"91\""));
+        let newer = BuildEntry::from_source(Source::Pob { code: newer }).unwrap();
+
+        assert!(replace_build(&mut characters, 0, 0, newer.clone()).is_err());
+        assert!(replace_build(&mut characters, 0, 1, plan_build()).is_err());
+        assert!(replace_build(&mut characters, 5, 0, newer.clone()).is_err());
+        replace_build(&mut characters, 0, 1, newer).unwrap();
+        let builds = &characters[0].builds;
+        assert_eq!(builds.len(), 2);
+        assert_eq!(
+            (builds[1].name.as_str(), builds[1].level()),
+            ("Ball Lightning", Some(91))
+        );
     }
 
     #[test]
