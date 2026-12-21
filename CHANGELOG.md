@@ -7,6 +7,14 @@ share one version number, set in the workspace `Cargo.toml`.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-21
+
+### Added
+
+- Update button on a PoB build's page. Paste a newer Path of Building code or pobb.in link
+  and it replaces the build in place, so an updated build no longer has to be removed and
+  added again. The chat sees the new gear with the next message.
+
 ## [0.2.0] - 2026-12-21
 
 ### Changed
@@ -54,7 +62,8 @@ First version.
 - Patch summaries counted a fix the extractor marked as a buff or nerf twice, so a hotfix
   could show "7 buffs" with none listed.
 
-[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SathyaBhat/poe-agent/releases/tag/v0.1.0

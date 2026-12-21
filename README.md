@@ -3,7 +3,7 @@
 A Path of Exile 2 assistant: a Windows desktop app for tracking characters and their builds and
 chatting about them, and a server that reads patch notes and summarises them.
 
-Current version: **0.2.0**. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
+Current version: **0.3.0**. See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 The app shows the same changelog: click the version under "PoE Agent" in the sidebar.
 
 ## Layout

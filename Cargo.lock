@@ -123,7 +123,7 @@ dependencies = [
 
 [[package]]
 name = "agent"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-trait",
  "aws-config",
@@ -2551,7 +2551,7 @@ dependencies = [
 
 [[package]]
 name = "filter"
-version = "0.2.0"
+version = "0.3.0"
 
 [[package]]
 name = "find-msvc-tools"
@@ -6690,7 +6690,7 @@ dependencies = [
 
 [[package]]
 name = "pob"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -6702,7 +6702,7 @@ dependencies = [
 
 [[package]]
 name = "poe-agent-desktop"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "agent",
  "chrono",
@@ -6723,7 +6723,7 @@ dependencies = [
 
 [[package]]
 name = "poe-agent-server"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "agent",
  "async-trait",
@@ -6746,7 +6746,7 @@ dependencies = [
 
 [[package]]
 name = "poe-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "schemars",
  "serde",
@@ -6755,7 +6755,7 @@ dependencies = [
 
 [[package]]
 name = "poe-sources"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "hex",
