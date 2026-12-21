@@ -1,0 +1,46 @@
+# Changelog
+
+All notable changes to PoE Agent are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). The desktop app and the server
+share one version number, set in the workspace `Cargo.toml`.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-21
+
+First version.
+
+### Added
+
+- Desktop app with a sidebar for patch notes, characters and their builds, chat and settings,
+  plus an app icon.
+- Add a build from a Path of Building code, a pobb.in link or a PoE2 Build Planner `.build`
+  file. Builds are grouped by character and saved in `characters.json`.
+- Gear page for a PoB build: weak items, resistance totals and affixes to look for.
+- Guide page for a `.build` file, compared side by side with the character's gear.
+- Patch notes page: posts newest first, each summary grouped by area with buffs, nerfs and
+  reworks, raw lines and `L<n>` references, and a button to check for new posts.
+- Welcome screen and Settings page for the server address and token. The token is kept in
+  the system credential store.
+- Chat about the selected character. The agent sees the character's gear, skills,
+  resistances and guide, and can look up gems, items and mechanics on poe2wiki.net and exact
+  numbers on poe2db.tw.
+- Chat shows a one-line summary of each tool result, with the full output behind an arrow.
+- New chat button that starts a new conversation. The old conversation is not saved yet.
+- Version number and this changelog in the app.
+- Server that fetches patch notes, summarises them with Haiku and stores them in Postgres,
+  with authenticated endpoints and a check for new posts every 6 hours.
+
+### Fixed
+
+- Patch summaries counted a fix the extractor marked as a buff or nerf twice, so a hotfix
+  could show "7 buffs" with none listed.
+
+### Known issues
+
+- Resistance totals from a PoB code are too low: ranged modifiers such as
+  `+(21-25)% to Cold Resistance` are not counted, and the passive tree is left out.
+
+[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/SathyaBhat/poe-agent/releases/tag/v0.1.0

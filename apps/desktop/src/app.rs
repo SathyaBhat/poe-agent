@@ -17,6 +17,7 @@ use crate::theme::{Palette, palette};
 use crate::ui::{dot, icon, kicker};
 use crate::views::add::{AddEvent, AddView};
 use crate::views::build::{BuildEvent, BuildView};
+use crate::views::changelog::{self, ChangelogView};
 use crate::views::chat::ChatView;
 use crate::views::connect::{ConnectEvent, ConnectView, Mode};
 use crate::views::patches::{PatchesEvent, PatchesView};
@@ -32,6 +33,7 @@ enum Page {
     Add,
     Chat,
     Settings,
+    Changelog,
 }
 
 pub struct Shell {
@@ -44,6 +46,7 @@ pub struct Shell {
     add: Entity<AddView>,
     chat: Entity<ChatView>,
     connect: Entity<ConnectView>,
+    changelog: Entity<ChangelogView>,
     /// A failed save, shown in the sidebar until the next one works.
     save_error: Option<String>,
     _subscriptions: Vec<Subscription>,
@@ -67,6 +70,7 @@ impl Shell {
         let gear = cx.new(|_| BuildView::new());
         let add = cx.new(|cx| AddView::new(runtime.clone(), window, cx));
         let chat = cx.new(|cx| ChatView::new(agent, model, window, cx));
+        let changelog = cx.new(ChangelogView::new);
 
         let subscriptions = vec![
             cx.subscribe_in(&gear, window, |this, _, event, window, cx| match event {
@@ -110,6 +114,7 @@ impl Shell {
             add,
             chat,
             connect,
+            changelog,
             save_error: None,
             _subscriptions: subscriptions,
         };
@@ -262,6 +267,7 @@ impl Render for Shell {
                 Page::Add => self.add.clone().into_any_element(),
                 Page::Chat => self.chat.clone().into_any_element(),
                 Page::Settings => self.connect.clone().into_any_element(),
+                Page::Changelog => self.changelog.clone().into_any_element(),
             };
             h_flex()
                 .size_full()
@@ -344,9 +350,22 @@ impl Shell {
                             .child(div().font_weight(FontWeight::BOLD).child("PoE Agent"))
                             .child(
                                 div()
+                                    .id("version")
                                     .text_size(px(13.))
-                                    .text_color(p.faint)
-                                    .child("Path of Exile 2"),
+                                    .text_color(if self.page == Page::Changelog {
+                                        p.accent.fg
+                                    } else {
+                                        p.faint
+                                    })
+                                    .cursor_pointer()
+                                    .hover(|s| s.text_color(p.text))
+                                    .tooltip(|window, cx| {
+                                        Tooltip::new("What's new").build(window, cx)
+                                    })
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.go(Page::Changelog, cx)),
+                                    )
+                                    .child(format!("Path of Exile 2 · v{}", changelog::VERSION)),
                             ),
                     ),
             )
