@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use async_trait::async_trait;
 use futures::StreamExt;
-use strands::types::ToolResultStatus;
+use strands::types::{ToolResultContent, ToolResultStatus};
 use strands::{Agent, AgentResult, AgentStreamEvent};
 use strands::{ModelSource, ToolSource};
 
@@ -63,17 +63,21 @@ impl ChatAgent for StrandsAgent {
                 AgentStreamEvent::BeforeToolCall(call) => {
                     tool_calls += 1;
                     let tool_use = call.tool_use;
-                    pending.insert(tool_use.tool_use_id, tool_use.name.clone());
+                    pending.insert(tool_use.tool_use_id.clone(), tool_use.name.clone());
                     on_event(AgentEvent::ToolCall {
+                        id: tool_use.tool_use_id,
                         name: tool_use.name,
                         input: tool_use.input,
                     });
                 }
                 AgentStreamEvent::ToolResult(done) => {
-                    let name = pending.remove(&done.result.tool_use_id).unwrap_or_default();
+                    let result = done.result;
+                    let name = pending.remove(&result.tool_use_id).unwrap_or_default();
                     on_event(AgentEvent::ToolResult {
+                        ok: result.status == ToolResultStatus::Success,
+                        output: output_of(&result.content),
+                        id: result.tool_use_id,
                         name,
-                        ok: done.result.status == ToolResultStatus::Success,
                     });
                 }
                 AgentStreamEvent::AgentResult(done) => result = Some(done),
@@ -84,8 +88,30 @@ impl ChatAgent for StrandsAgent {
         Ok(reply(&result, tool_calls, started.elapsed().as_millis()))
     }
 
+    fn reset(&mut self) {
+        self.agent.messages_mut().clear();
+    }
+
     async fn shutdown(&mut self) -> Result<(), AgentError> {
         Ok(self.agent.shutdown().await?)
+    }
+}
+
+/// A tool result's content as one JSON value: the JSON or text of a single block, or an array
+/// for several. Media blocks show as a placeholder, since no poe-agent tool returns them.
+fn output_of(content: &[ToolResultContent]) -> serde_json::Value {
+    let mut values: Vec<serde_json::Value> = content
+        .iter()
+        .map(|block| match block {
+            ToolResultContent::Json(json) => json.json.clone(),
+            ToolResultContent::Text(text) => serde_json::Value::String(text.text.clone()),
+            _ => serde_json::Value::String("(non-text content)".into()),
+        })
+        .collect();
+    match values.len() {
+        0 => serde_json::Value::Null,
+        1 => values.remove(0),
+        _ => serde_json::Value::Array(values),
     }
 }
 
@@ -151,12 +177,22 @@ mod tests {
             events,
             [
                 AgentEvent::ToolCall {
+                    id: "call-1".into(),
                     name: "check_resistance".into(),
                     input: json!({"total": 120}),
                 },
                 AgentEvent::ToolResult {
+                    id: "call-1".into(),
                     name: "check_resistance".into(),
                     ok: true,
+                    output: json!({
+                        "after_penalty": 60,
+                        "effective": 60,
+                        "max_resistance": 75,
+                        "capped": false,
+                        "shortfall": 15,
+                        "overcap": 0,
+                    }),
                 },
                 AgentEvent::TextDelta("Fire is 15 short of the cap.".into()),
             ]
@@ -172,6 +208,22 @@ mod tests {
         let requests = model.requests();
         let tool_result = serde_json::to_string(&requests[1].messages).unwrap();
         assert!(tool_result.contains(r#""shortfall":15"#), "{tool_result}");
+        agent.shutdown().await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn reset_starts_a_new_conversation() {
+        let model = MockModel::from_turns([MockTurn::text("one"), MockTurn::text("two")]);
+        let mut agent = StrandsAgent::new(model.clone(), "test", None).unwrap();
+
+        agent.send("first", &mut |_| {}).await.unwrap();
+        agent.reset();
+        agent.send("second", &mut |_| {}).await.unwrap();
+
+        let requests = model.requests();
+        let second = serde_json::to_string(&requests[1].messages).unwrap();
+        assert_eq!(requests[1].messages.len(), 1, "{second}");
+        assert!(!second.contains("first"), "{second}");
         agent.shutdown().await.unwrap();
     }
 }

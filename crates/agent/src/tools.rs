@@ -116,8 +116,117 @@ impl Lookups {
     }
 }
 
+/// Longest tool summary, in characters, before it is cut with an ellipsis.
+const SUMMARY_LIMIT: usize = 140;
+
+/// One line of Markdown saying what a tool call returned, for showing under the call. `output`
+/// is the tool's result as the model got it; see [`crate::AgentEvent::ToolResult`].
+pub fn summarize_result(name: &str, ok: bool, output: &serde_json::Value) -> String {
+    use serde_json::Value;
+    let text = |key: &str| output.get(key).and_then(Value::as_str).unwrap_or_default();
+    if !ok {
+        let message = output
+            .as_str()
+            .map_or_else(|| output.to_string(), str::to_owned);
+        let message = message.strip_prefix("Error: ").unwrap_or(&message);
+        return format!("**error:** {}", clip(first_line(message)));
+    }
+    let not_found = text("result") == "not_found";
+    match name {
+        "check_resistance" => {
+            let get = |key: &str| output.get(key).and_then(Value::as_i64).unwrap_or_default();
+            let max = get("max_resistance");
+            if output.get("capped").and_then(Value::as_bool) == Some(true) {
+                format!("capped at {max}%, {} over", get("overcap"))
+            } else {
+                format!(
+                    "{}%, {} short of the {max}% cap",
+                    get("effective"),
+                    get("shortfall")
+                )
+            }
+        }
+        "lookup_wiki" if not_found => {
+            let candidates: Vec<&str> = output
+                .get("candidates")
+                .and_then(Value::as_array)
+                .map(|c| c.iter().filter_map(Value::as_str).take(5).collect())
+                .unwrap_or_default();
+            if candidates.is_empty() {
+                "no page found".to_owned()
+            } else {
+                clip(&format!("no page; similar: {}", candidates.join(", ")))
+            }
+        }
+        "lookup_wiki" => {
+            let extract = first_sentence(text("extract"));
+            let line = format!("[{}]({}) {extract}", text("title"), text("url"));
+            clip_after_link(&line, text("title").len() + text("url").len() + 4)
+        }
+        "lookup_poe2db" if not_found => "no page with that exact name".to_owned(),
+        "lookup_poe2db" => {
+            let popup: Vec<&str> = output
+                .get("popup")
+                .and_then(Value::as_array)
+                .map(|lines| lines.iter().filter_map(Value::as_str).take(2).collect())
+                .unwrap_or_default();
+            let levels = output
+                .get("levels")
+                .and_then(Value::as_array)
+                .map_or(0, |rows| rows.len().saturating_sub(1));
+            let mut line = format!("[{}]({})", text("name"), text("url"));
+            let link = line.len();
+            if !popup.is_empty() {
+                line.push_str(&format!(" {}", popup.join(" · ")));
+            }
+            if levels > 0 {
+                line.push_str(&format!(", {levels} levels"));
+            }
+            clip_after_link(&line, link)
+        }
+        _ => clip(&output.to_string()),
+    }
+}
+
+fn first_line(text: &str) -> &str {
+    text.lines()
+        .find(|l| !l.trim().is_empty())
+        .unwrap_or("")
+        .trim()
+}
+
+fn first_sentence(text: &str) -> &str {
+    let line = first_line(text);
+    match line.find(". ") {
+        Some(end) => &line[..=end],
+        None => line,
+    }
+}
+
+/// `text` cut to [`SUMMARY_LIMIT`] characters, with an ellipsis when cut.
+fn clip(text: &str) -> String {
+    clip_from(text, 0)
+}
+
+/// Like [`clip`], but never cuts inside the first `keep` bytes (a Markdown link), and counts
+/// only the text after them.
+fn clip_after_link(text: &str, keep: usize) -> String {
+    clip_from(text, keep.min(text.len()))
+}
+
+fn clip_from(text: &str, keep: usize) -> String {
+    let (head, tail) = text.split_at(text.floor_char_boundary(keep));
+    if tail.chars().count() <= SUMMARY_LIMIT {
+        return text.to_owned();
+    }
+    let cut: String = tail.chars().take(SUMMARY_LIMIT - 1).collect();
+    format!("{head}{}…", cut.trim_end())
+}
+
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+
     use super::*;
 
     #[test]
@@ -144,5 +253,85 @@ mod tests {
         let status = resistance_status(20, 75);
         assert_eq!(status.effective, -40);
         assert_eq!(status.shortfall, 115);
+    }
+
+    #[test]
+    fn summarizes_resistance() {
+        let output = serde_json::to_value(resistance_status(120, 75)).unwrap();
+        assert_eq!(
+            summarize_result("check_resistance", true, &output),
+            "60%, 15 short of the 75% cap"
+        );
+        let output = serde_json::to_value(resistance_status(150, 75)).unwrap();
+        assert_eq!(
+            summarize_result("check_resistance", true, &output),
+            "capped at 75%, 15 over"
+        );
+    }
+
+    #[test]
+    fn summarizes_a_wiki_page_by_its_first_sentence() {
+        let output = json!({
+            "result": "page",
+            "title": "Soulrend",
+            "url": "https://www.poe2wiki.net/wiki/Soulrend",
+            "infobox": [],
+            "extract": "Soulrend is an active skill gem. It fires a projectile.\nMore text.",
+        });
+        assert_eq!(
+            summarize_result("lookup_wiki", true, &output),
+            "[Soulrend](https://www.poe2wiki.net/wiki/Soulrend) Soulrend is an active skill gem."
+        );
+    }
+
+    #[test]
+    fn summarizes_a_missing_wiki_page_with_its_candidates() {
+        let output = json!({"result": "not_found", "candidates": ["Soulrend", "Soul Offering"]});
+        assert_eq!(
+            summarize_result("lookup_wiki", true, &output),
+            "no page; similar: Soulrend, Soul Offering"
+        );
+    }
+
+    #[test]
+    fn summarizes_a_poe2db_gem_with_its_level_count() {
+        let output = json!({
+            "result": "page",
+            "name": "Soulrend",
+            "url": "https://poe2db.tw/us/Soulrend",
+            "popup": ["Spell", "Projectile, Chaos", "Level: (1 to 20)", "More"],
+            "levels": [["Level", "Damage"], ["1", "5-8"], ["2", "6-9"]],
+        });
+        assert_eq!(
+            summarize_result("lookup_poe2db", true, &output),
+            "[Soulrend](https://poe2db.tw/us/Soulrend) Spell · Projectile, Chaos, 2 levels"
+        );
+    }
+
+    #[test]
+    fn summarizes_an_error_by_its_message() {
+        let output = json!("Error: name must be 1 to 100 characters");
+        assert_eq!(
+            summarize_result("lookup_wiki", false, &output),
+            "**error:** name must be 1 to 100 characters"
+        );
+    }
+
+    #[test]
+    fn long_summaries_are_clipped_after_the_link() {
+        let output = json!({
+            "result": "page",
+            "title": "Long",
+            "url": "https://example.com/Long",
+            "infobox": [],
+            "extract": "x".repeat(400),
+        });
+        let summary = summarize_result("lookup_wiki", true, &output);
+        assert!(
+            summary.starts_with("[Long](https://example.com/Long) x"),
+            "{summary}"
+        );
+        assert!(summary.ends_with('…'), "{summary}");
+        assert_eq!(summary.chars().count(), 32 + 1 + SUMMARY_LIMIT - 1);
     }
 }

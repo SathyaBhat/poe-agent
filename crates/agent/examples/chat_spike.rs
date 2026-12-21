@@ -87,8 +87,8 @@ async fn turn(agent: &mut dyn ChatAgent, message: &str) -> Result<(), Box<dyn st
                 print!("{text}");
                 let _ = std::io::stdout().flush();
             }
-            AgentEvent::ToolCall { name, input } => println!("\n[tool call] {name} {input}"),
-            AgentEvent::ToolResult { name, ok } => {
+            AgentEvent::ToolCall { name, input, .. } => println!("\n[tool call] {name} {input}"),
+            AgentEvent::ToolResult { name, ok, .. } => {
                 println!("[tool {}] {name}", if ok { "ok" } else { "error" });
             }
         })

@@ -18,13 +18,20 @@ pub use strands_agent::StrandsAgent;
 pub enum AgentEvent {
     /// A piece of the reply text, as streamed by the model.
     TextDelta(String),
-    /// The model asked to run a tool.
+    /// The model asked to run a tool. `id` pairs the call with its [`AgentEvent::ToolResult`].
     ToolCall {
+        id: String,
         name: String,
         input: serde_json::Value,
     },
-    /// A tool finished.
-    ToolResult { name: String, ok: bool },
+    /// A tool finished. `output` is what the model got back: the tool's JSON, or a string for a
+    /// text result such as an error message.
+    ToolResult {
+        id: String,
+        name: String,
+        ok: bool,
+        output: serde_json::Value,
+    },
 }
 
 /// Token counts for one reply, summed over all model calls it took.
@@ -66,6 +73,9 @@ pub trait ChatAgent: Send {
         message: &str,
         on_event: &mut (dyn FnMut(AgentEvent) + Send),
     ) -> Result<Reply, AgentError>;
+
+    /// Forgets the conversation so far, so the next message starts a new one.
+    fn reset(&mut self);
 
     /// Runs pending cleanup. Call once before dropping the agent.
     async fn shutdown(&mut self) -> Result<(), AgentError>;

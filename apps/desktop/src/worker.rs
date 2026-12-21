@@ -34,15 +34,24 @@ pub enum WorkerEvent {
     Failed(String),
 }
 
+/// What the window asks of the worker, handled in order.
+#[derive(Debug)]
+pub enum Command {
+    /// Answer a message in the current conversation.
+    Prompt(String),
+    /// Forget the conversation; the next prompt starts a new one.
+    NewConversation,
+}
+
 /// The window's handle on the worker.
 pub struct AgentHandle {
-    pub prompts: mpsc::UnboundedSender<String>,
+    pub commands: mpsc::UnboundedSender<Command>,
     pub events: mpsc::UnboundedReceiver<WorkerEvent>,
 }
 
 /// Starts the worker thread. It exits when the window drops its [`AgentHandle`].
 pub fn spawn(choice: ModelChoice) -> AgentHandle {
-    let (prompt_tx, prompt_rx) = mpsc::unbounded_channel();
+    let (command_tx, command_rx) = mpsc::unbounded_channel();
     let (event_tx, event_rx) = mpsc::unbounded_channel();
     std::thread::Builder::new()
         .name("agent".into())
@@ -58,18 +67,18 @@ pub fn spawn(choice: ModelChoice) -> AgentHandle {
                     return;
                 }
             };
-            runtime.block_on(run(choice, prompt_rx, event_tx));
+            runtime.block_on(run(choice, command_rx, event_tx));
         })
         .expect("spawn the agent thread");
     AgentHandle {
-        prompts: prompt_tx,
+        commands: command_tx,
         events: event_rx,
     }
 }
 
 async fn run(
     choice: ModelChoice,
-    mut prompts: mpsc::UnboundedReceiver<String>,
+    mut commands: mpsc::UnboundedReceiver<Command>,
     events: mpsc::UnboundedSender<WorkerEvent>,
 ) {
     let sdk_config = bedrock::sdk_config(bedrock::PROFILE, bedrock::REGION).await;
@@ -91,7 +100,15 @@ async fn run(
         }
     };
 
-    while let Some(prompt) = prompts.recv().await {
+    while let Some(command) = commands.recv().await {
+        let prompt = match command {
+            Command::Prompt(prompt) => prompt,
+            Command::NewConversation => {
+                agent.reset();
+                tracing::info!("new conversation");
+                continue;
+            }
+        };
         let result = agent
             .send(&prompt, &mut |event| {
                 let _ = events.send(WorkerEvent::Agent(event));
