@@ -7,6 +7,14 @@ share one version number, set in the workspace `Cargo.toml`.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-21
+
+### Changed
+
+- Chat answers about resistances say how much each element goes up or down, such as
+  "Lightning +22% (now 64%, 11 short of the cap)", and leave out elements that don't change.
+  They no longer explain how the act and endgame resistance penalties were worked out.
+
 ## [0.1.1] - 2026-12-21
 
 ### Fixed
@@ -46,6 +54,7 @@ First version.
 - Patch summaries counted a fix the extractor marked as a buff or nerf twice, so a hotfix
   could show "7 buffs" with none listed.
 
-[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.1...v0.2.0
 [0.1.1]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SathyaBhat/poe-agent/releases/tag/v0.1.0
