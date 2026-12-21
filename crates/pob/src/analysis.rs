@@ -40,16 +40,27 @@ pub struct ItemReport {
     pub open_affixes: usize,
 }
 
-/// Resistance totals across all equipped items.
+/// A build's resistance totals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Resistances {
     pub fire: i32,
     pub cold: i32,
     pub lightning: i32,
     pub chaos: i32,
+    /// `Some` when the totals are PoB's own, which include the passive tree and this elemental
+    /// penalty (such as -40). `None` when they are summed from the gear alone, before penalties.
+    pub penalty: Option<i32>,
 }
 
 impl Resistances {
+    /// What the totals include, for the Build page and the chat context.
+    pub fn label(&self) -> String {
+        match self.penalty {
+            Some(0) => "PoB totals, with no resistance penalty".to_owned(),
+            Some(p) => format!("PoB totals, after the {p}% resistance penalty"),
+            None => "Gear only, before the passive tree and penalties".to_owned(),
+        }
+    }
     /// Elements below the cap, with their totals.
     pub fn below_cap(&self) -> Vec<(&'static str, i32)> {
         [
@@ -82,7 +93,16 @@ impl BuildReport {
 }
 
 pub fn analyze(summary: &BuildSummary) -> BuildReport {
-    let resistances = total_resistances(&summary.items);
+    let resistances = summary.pob_resistances.map_or_else(
+        || total_resistances(&summary.items),
+        |r| Resistances {
+            fire: r.fire,
+            cold: r.cold,
+            lightning: r.lightning,
+            chaos: r.chaos,
+            penalty: Some(r.penalty),
+        },
+    );
     let below = resistances.below_cap();
     let issues = below
         .iter()
@@ -315,8 +335,8 @@ fn resists_in(text: &str) -> Vec<(&'static str, i32)> {
     .collect()
 }
 
-/// The number at the start of "+31% to ..." or "31% increased ...". A range such as "+(1-4)"
-/// has no value and returns `None`.
+/// The number at the start of "+31% to ..." or "31% increased ...". Ranges are already resolved
+/// by [`crate::item::parse_item`], so a leftover "+(1-4)" has no value and returns `None`.
 fn leading_number(text: &str) -> Option<i32> {
     let digits: String = text
         .trim_start_matches(['+', '-'])
@@ -380,6 +400,7 @@ mod tests {
 
         assert_eq!(report.resistances.fire, 31);
         assert_eq!(report.resistances.cold, 28);
+        assert_eq!(report.resistances.penalty, None);
         assert_eq!(report.issues.len(), 3);
         assert!(report.issues[0].starts_with("Fire resistance is 31%, 44% short"));
 
@@ -438,6 +459,50 @@ mod tests {
         );
         assert_eq!(report.items[3].severity, Severity::Good);
         assert_eq!(report.weak_count(), 1);
+    }
+
+    #[test]
+    fn ranged_resistance_lines_count_by_their_roll() {
+        let belt = item(
+            1,
+            "RARE",
+            &[
+                "{tags:cold}{suffix}{range:0.75}+(21-25)% to Cold Resistance",
+                "{range:1}+(7-10)% to all Elemental Resistances",
+            ],
+            39,
+        );
+        let report = analyze(&build(&[("Belt", belt)]));
+        assert_eq!(report.resistances.cold, 34);
+        assert_eq!(report.resistances.fire, 10);
+        assert_eq!(report.resistances.lightning, 10);
+    }
+
+    #[test]
+    fn pob_player_stats_are_the_totals() {
+        let xml = r#"<PathOfBuilding2><Build level="57" className="Witch">
+            <PlayerStat stat="FireResist" value="46"/><PlayerStat stat="ColdResist" value="63"/>
+            <PlayerStat stat="LightningResist" value="62"/><PlayerStat stat="ChaosResist" value="0"/>
+            </Build><Items activeItemSet="1"><Item id="1">Rarity: RARE
+A
+B
+Implicits: 0
++30% to Fire Resistance</Item>
+            <ItemSet id="1"><Slot name="Belt" itemId="1"/></ItemSet>
+            <ItemSet id="2"><Slot name="Belt" itemId="1"/></ItemSet></Items>
+            <Config activeConfigSet="1"><ConfigSet id="1">
+            <Input name="resistancePenalty" number="-40"/></ConfigSet></Config></PathOfBuilding2>"#;
+        let doc = from_xml(xml).unwrap();
+        let report = analyze(&summarize(&doc, None).unwrap());
+        let r = report.resistances;
+        assert_eq!((r.fire, r.cold, r.lightning, r.chaos), (46, 63, 62, 0));
+        assert_eq!(r.penalty, Some(-40));
+        assert_eq!(r.label(), "PoB totals, after the -40% resistance penalty");
+        assert!(report.issues[0].starts_with("Fire resistance is 46%, 29% short"));
+
+        // PoB saved totals for set 1 only; another set falls back to the gear sum.
+        let other = analyze(&summarize(&doc, Some("2")).unwrap()).resistances;
+        assert_eq!((other.fire, other.penalty), (30, None));
     }
 
     #[test]

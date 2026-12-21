@@ -196,6 +196,37 @@ pub struct BuildSummary {
     pub items: Vec<EquippedItem>,
     /// Main skill of each group with a gem, including groups not tied to a slot.
     pub skill_groups: Vec<SkillGroup>,
+    /// Resistance totals PoB calculated on save, with gear, passive tree and the config's
+    /// penalty. `None` when the export has none, or for an item set other than the one PoB had
+    /// active, since the saved totals are for that set.
+    pub pob_resistances: Option<PobResistances>,
+}
+
+/// Resistance totals from the export's `<PlayerStat>` elements.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PobResistances {
+    pub fire: i32,
+    pub cold: i32,
+    pub lightning: i32,
+    pub chaos: i32,
+    /// The elemental penalty the totals include, such as -40 for Act 5.
+    pub penalty: i32,
+}
+
+/// PoB's default when the config has no `resistancePenalty` input: endgame, -60%.
+const DEFAULT_RESISTANCE_PENALTY: i32 = -60;
+
+fn pob_resistances(doc: &PobDocument) -> Option<PobResistances> {
+    let stat = |name| doc.player_stat(name).map(|v| v.round() as i32);
+    Some(PobResistances {
+        fire: stat("FireResist")?,
+        cold: stat("ColdResist")?,
+        lightning: stat("LightningResist")?,
+        chaos: stat("ChaosResist")?,
+        penalty: doc
+            .config_number("resistancePenalty")
+            .map_or(DEFAULT_RESISTANCE_PENALTY, |v| v.round() as i32),
+    })
 }
 
 /// Summarises the build for one item set (`None` for the active set).
@@ -237,6 +268,7 @@ pub fn summarize(doc: &PobDocument, item_set_id: Option<&str>) -> Result<BuildSu
         item_set_id: selected.to_owned(),
         items: extract(doc, Some(selected))?,
         skill_groups,
+        pob_resistances: (selected == active).then(|| pob_resistances(doc)).flatten(),
     })
 }
 

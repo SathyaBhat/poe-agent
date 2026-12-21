@@ -273,7 +273,77 @@ fn split_tags(mut line: &str) -> (Vec<&str>, &str) {
 fn clean_mod(line: &str) -> (String, bool) {
     let (tags, text) = split_tags(line);
     let crafted = tags.iter().any(|t| t.eq_ignore_ascii_case("crafted"));
-    (text.to_owned(), crafted)
+    let roll = tags
+        .iter()
+        .find_map(|t| t.strip_prefix("range:"))
+        .and_then(|r| r.trim().parse::<f64>().ok())
+        .map_or(DEFAULT_ROLL, |r| r.clamp(0.0, 1.0));
+    (apply_range(text, roll), crafted)
+}
+
+/// Roll PoB assumes for a ranged line without a `{range:...}` tag.
+const DEFAULT_ROLL: f64 = 0.5;
+
+/// Replaces each `(min-max)` with `min + roll * (max - min)`, as PoB's `itemLib.applyRange` does:
+/// `+(21-25)%` at roll 0.75 becomes `+24%`. The value is rounded half away from zero to the
+/// decimals of the range's bounds.
+fn apply_range(text: &str, roll: f64) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(open) = rest.find('(') {
+        let Some((min, max, len)) = parse_range(&rest[open + 1..]) else {
+            out.push_str(&rest[..=open]);
+            rest = &rest[open + 1..];
+            continue;
+        };
+        let mut head = &rest[..open];
+        let negate = head.ends_with('-');
+        let plus = head.ends_with('+');
+        if negate || plus {
+            head = &head[..head.len() - 1];
+        }
+        out.push_str(head);
+        let decimals = min.1.max(max.1);
+        let scale = 10f64.powi(i32::try_from(decimals).unwrap_or(0));
+        let mut value = ((min.0 + roll * (max.0 - min.0)) * scale).round() / scale + 0.0;
+        if negate {
+            value = -value;
+        }
+        if plus && value >= 0.0 {
+            out.push('+');
+        }
+        out.push_str(&value.to_string());
+        rest = &rest[open + 1 + len..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// A range bound: its value and how many decimals it was written with.
+type Bound = (f64, usize);
+
+/// Reads `min-max)` after an opening parenthesis: both bounds, and the bytes consumed including
+/// the `)`.
+fn parse_range(text: &str) -> Option<(Bound, Bound, usize)> {
+    let (min, a) = parse_bound(text)?;
+    let rest = text[a..].strip_prefix('-')?;
+    let (max, b) = parse_bound(rest)?;
+    rest[b..]
+        .starts_with(')')
+        .then_some((min, max, a + 1 + b + 1))
+}
+
+fn parse_bound(text: &str) -> Option<(Bound, usize)> {
+    let negative = text.starts_with('-');
+    let body = &text[usize::from(negative)..];
+    let len = body
+        .find(|c: char| !c.is_ascii_digit() && c != '.')
+        .unwrap_or(body.len());
+    let number = &body[..len];
+    let value: f64 = number.parse().ok()?;
+    let decimals = number.split_once('.').map_or(0, |(_, d)| d.len());
+    let value = if negative { -value } else { value };
+    Some(((value, decimals), usize::from(negative) + len))
 }
 
 /// A line without a `{variant:...}` tag is always active. `selected <= 0` disables filtering.
@@ -349,7 +419,7 @@ mod tests {
         assert_eq!(item.item_level, 85);
         assert!(item.implicits.is_empty());
         assert_eq!(item.explicits.len(), 2);
-        assert_eq!(item.explicits[0].text, "+(1-4) to Level of Socketed Gems");
+        assert_eq!(item.explicits[0].text, "+3 to Level of Socketed Gems");
         assert_eq!(
             item.display(),
             "Shavronne's Wrappings (Occultist's Vestment)"
@@ -402,6 +472,37 @@ mod tests {
         )
         .unwrap();
         assert_eq!(item.explicits.len(), 1);
+    }
+
+    #[test]
+    fn ranges_resolve_by_their_roll() {
+        let roll = |line| clean_mod(line).0;
+        assert_eq!(
+            roll("{range:0.75}+(21-25)% to Cold Resistance"),
+            "+24% to Cold Resistance"
+        );
+        assert_eq!(
+            roll("{tags:fire}{suffix}{range:0}+(16-20)% to Fire Resistance"),
+            "+16% to Fire Resistance"
+        );
+        // No tag: PoB's default roll of 0.5, rounded half away from zero.
+        assert_eq!(
+            roll("+(1-4) to Level of all Skills"),
+            "+3 to Level of all Skills"
+        );
+        assert_eq!(
+            roll("{range:0.5}Adds (3-5) to (8-12) Fire Damage"),
+            "Adds 4 to 10 Fire Damage"
+        );
+        assert_eq!(
+            roll("{range:1}-(10-20)% to Chaos Resistance"),
+            "-20% to Chaos Resistance"
+        );
+        assert_eq!(
+            roll("{range:0.3}(1.5-2.5)% of Damage Leeched"),
+            "1.8% of Damage Leeched"
+        );
+        assert_eq!(roll("Grants (Level 20) Skill"), "Grants (Level 20) Skill");
     }
 
     #[test]

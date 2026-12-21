@@ -13,6 +13,33 @@ pub struct PobDocument {
     pub items: Items,
     #[serde(rename = "Skills", default)]
     pub skills: Skills,
+    #[serde(rename = "Config", default)]
+    pub config: Config,
+}
+
+impl PobDocument {
+    /// A `<PlayerStat>` value PoB calculated when it saved the build.
+    pub fn player_stat(&self, stat: &str) -> Option<f64> {
+        self.build
+            .player_stats
+            .iter()
+            .find(|s| s.stat == stat)
+            .and_then(|s| s.value.trim().parse().ok())
+    }
+
+    /// A numeric `<Input>` of the active config set.
+    pub fn config_number(&self, name: &str) -> Option<f64> {
+        let active = Some(self.config.active_config_set.as_str()).filter(|id| !id.is_empty());
+        let set = self
+            .config
+            .config_sets
+            .iter()
+            .find(|s| active.is_none_or(|id| s.id == id))?;
+        set.inputs
+            .iter()
+            .find(|i| i.name == name)
+            .and_then(|i| i.number.trim().parse().ok())
+    }
 }
 
 /// High-level build metadata.
@@ -24,6 +51,42 @@ pub struct BuildInfo {
     pub class_name: String,
     #[serde(rename = "@ascendClassName", default)]
     pub ascend_class_name: String,
+    /// Totals PoB calculated on save, such as `FireResist`.
+    #[serde(rename = "PlayerStat", default)]
+    pub player_stats: Vec<PlayerStat>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct PlayerStat {
+    #[serde(rename = "@stat", default)]
+    pub stat: String,
+    #[serde(rename = "@value", default)]
+    pub value: String,
+}
+
+/// `<Config>`: the Configuration tab, such as the act's resistance penalty.
+#[derive(Debug, Default, Deserialize)]
+pub struct Config {
+    #[serde(rename = "@activeConfigSet", default)]
+    pub active_config_set: String,
+    #[serde(rename = "ConfigSet", default)]
+    pub config_sets: Vec<ConfigSet>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ConfigSet {
+    #[serde(rename = "@id", default)]
+    pub id: String,
+    #[serde(rename = "Input", default)]
+    pub inputs: Vec<ConfigInput>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ConfigInput {
+    #[serde(rename = "@name", default)]
+    pub name: String,
+    #[serde(rename = "@number", default)]
+    pub number: String,
 }
 
 /// `<Items>`: every item the build knows and the sets that equip them.

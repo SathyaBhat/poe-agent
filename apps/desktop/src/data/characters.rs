@@ -214,9 +214,12 @@ impl Character {
                     let r = report.resistances;
                     let _ = writeln!(
                         out,
-                        "Resistance totals before the endgame penalty: fire {}, cold {}, \
-                         lightning {}, chaos {}",
-                        r.fire, r.cold, r.lightning, r.chaos
+                        "Resistances ({}): fire {}, cold {}, lightning {}, chaos {}",
+                        r.label().to_lowercase(),
+                        r.fire,
+                        r.cold,
+                        r.lightning,
+                        r.chaos
                     );
                     out.push_str("\n### Equipped items\n");
                     for equipped in &summary.items {

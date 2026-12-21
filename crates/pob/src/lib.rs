@@ -15,5 +15,5 @@ pub mod xml;
 pub use analysis::{BuildReport, ItemReport, Recommendation, Resistances, Severity, analyze};
 pub use build_file::{BuildFile, BuildFileError};
 pub use decode::{DecodeError, decode, encode, from_xml};
-pub use gear::{BuildSummary, EquippedItem, Gem, SkillGroup, extract, summarize};
+pub use gear::{BuildSummary, EquippedItem, Gem, PobResistances, SkillGroup, extract, summarize};
 pub use item::{ParsedItem, Rarity, parse_item};

@@ -638,17 +638,22 @@ fn verdict_chip(verdict: Verdict, p: &Palette) -> Option<Div> {
 
 fn resistances(report: &pob::BuildReport, p: &Palette) -> Div {
     let r = report.resistances;
-    h_flex()
+    v_flex()
         .flex_none()
-        .gap_3()
+        .gap_2()
         .px_8()
         .py_5()
         .border_b_1()
         .border_color(p.border)
-        .child(resist_tile("Fire", r.fire, theme::fire(), p))
-        .child(resist_tile("Cold", r.cold, theme::cold(), p))
-        .child(resist_tile("Lightning", r.lightning, theme::lightning(), p))
-        .child(resist_tile("Chaos", r.chaos, theme::chaos(), p))
+        .child(div().text_sm().text_color(p.faint).child(r.label()))
+        .child(
+            h_flex()
+                .gap_3()
+                .child(resist_tile("Fire", r.fire, theme::fire(), p))
+                .child(resist_tile("Cold", r.cold, theme::cold(), p))
+                .child(resist_tile("Lightning", r.lightning, theme::lightning(), p))
+                .child(resist_tile("Chaos", r.chaos, theme::chaos(), p)),
+        )
 }
 
 fn resist_tile(name: &str, total: i32, color: Hsla, p: &Palette) -> Div {
