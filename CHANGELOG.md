@@ -7,6 +7,15 @@ share one version number, set in the workspace `Cargo.toml`.
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-21
+
+### Fixed
+
+- Resistance totals from a PoB code were too low. The Build page and the chat now use the
+  totals Path of Building saved with the build, which include the passive tree and the act's
+  resistance penalty, and say which penalty that is. Item lines such as
+  `+(21-25)% to Cold Resistance` now show the rolled value, such as `+24%`.
+
 ## [0.1.0] - 2026-12-21
 
 First version.
@@ -37,10 +46,6 @@ First version.
 - Patch summaries counted a fix the extractor marked as a buff or nerf twice, so a hotfix
   could show "7 buffs" with none listed.
 
-### Known issues
-
-- Resistance totals from a PoB code are too low: ranged modifiers such as
-  `+(21-25)% to Cold Resistance` are not counted, and the passive tree is left out.
-
-[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/SathyaBhat/poe-agent/releases/tag/v0.1.0
