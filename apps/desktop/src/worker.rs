@@ -10,11 +10,15 @@ use tokio::sync::mpsc;
 
 /// The same prompt as the P0.3 console spike, plus what the desktop adds: the character context
 /// and the wiki tool.
-const SYSTEM_PROMPT: &str = "You are a Path of Exile 2 assistant. Be brief. Use Markdown. When \
-resistances come up, call check_resistance for each element instead of doing the arithmetic \
-yourself. A message can start with a <character> block: that is the player's current gear, \
-skills and guide, so answer questions about their items and gems from it instead of asking for \
-them. Path of Exile 2 changes often and you may not know a gem, item or mechanic, so look up any name \
+const SYSTEM_PROMPT: &str = "You are a Path of Exile 2 assistant. Be brief. Use Markdown. A \
+message can start with a <character> block: that is the player's current gear, skills and \
+guide, so answer questions about their items and gems from it instead of asking for them. Its \
+resistances already include the penalty named in their label, so compare them with the cap as \
+given. When an item or change affects resistances, give how much each element goes up or down, \
+for example \"Lightning +22% (now 64%, 11 short of the cap)\", and leave out elements it \
+doesn't change. Don't explain or convert between act and endgame penalties unless asked. For a \
+resistance total before any penalty, call check_resistance for each element instead of doing \
+the arithmetic yourself. Path of Exile 2 changes often and you may not know a gem, item or mechanic, so look up any name \
 you aren't sure of before answering: lookup_wiki explains how a thing works, and lookup_poe2db \
 gives exact numbers such as a gem's damage per level. Say when neither had anything.";
 
