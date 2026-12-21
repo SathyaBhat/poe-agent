@@ -60,13 +60,11 @@ cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 ```
 
-## 6. Confirm, then commit, tag and push
+## 6. Commit, tag and push
 
-Show the user the version, the changelog entry and the commits that will be pushed
-(`git log --oneline origin/main..HEAD` plus the version commit). Wait for a yes; pushing
-publishes the tag and starts the server image build.
-
-Then:
+Don't ask for confirmation: running this skill is the user's approval to push. Go straight
+from validation to pushing. Only stop for the problems named in the other steps (wrong
+branch, behind origin, unfinished changes, failing checks, a failed push).
 
 ```text
 git add CHANGELOG.md Cargo.toml Cargo.lock README.md
@@ -89,4 +87,5 @@ build.
 
 ## 8. Report
 
-Give the version, the tag, the pushed commits and the path to the `.exe`, in a few lines.
+Give the version, the changelog entry, the tag, the pushed commits and the path to the
+`.exe`, in a few lines.
