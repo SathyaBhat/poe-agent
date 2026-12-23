@@ -7,6 +7,11 @@ share one version number, set in the workspace `Cargo.toml`.
 
 ## [Unreleased]
 
+### Fixed
+
+- Desktop: a console window no longer flashes up the first time a chat message is sent.
+  The AWS `credential_process` now runs with no window.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

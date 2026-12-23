@@ -127,7 +127,10 @@ version = "0.3.0"
 dependencies = [
  "async-trait",
  "aws-config",
+ "aws-credential-types",
+ "aws-runtime",
  "aws-types",
+ "chrono",
  "futures",
  "poe-core",
  "poe-sources",

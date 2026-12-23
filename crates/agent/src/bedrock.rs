@@ -5,6 +5,7 @@
 
 use aws_config::profile::ProfileFileCredentialsProvider;
 use aws_config::{BehaviorVersion, Region, SdkConfig};
+use aws_credential_types::provider::SharedCredentialsProvider;
 use aws_types::service_config::{LoadServiceConfig, ServiceConfigKey};
 use strands::models::CacheConfig;
 use strands::models::bedrock::BedrockModel;
@@ -47,12 +48,11 @@ impl std::str::FromStr for ModelChoice {
 /// Loads AWS config that always uses `profile`'s credentials in `region`.
 ///
 /// Credentials come only from the profile, so `AWS_PROFILE` and `AWS_ACCESS_KEY_ID` in the
-/// environment are ignored. `AWS_BEARER_TOKEN_BEDROCK` (a Bedrock API key, which the SDK would
+/// environment are ignored. On Windows, a profile's `credential_process` runs without a console
+/// window (see [`crate::credential_process`]). `AWS_BEARER_TOKEN_BEDROCK` (a Bedrock API key, which the SDK would
 /// otherwise prefer over SigV4) is hidden from the Bedrock client.
 pub async fn sdk_config(profile: &str, region: &str) -> SdkConfig {
-    let credentials = ProfileFileCredentialsProvider::builder()
-        .profile_name(profile)
-        .build();
+    let credentials = credentials_provider(profile).await;
     let loaded = aws_config::defaults(BehaviorVersion::latest())
         .profile_name(profile)
         .region(Region::new(region.to_owned()))
@@ -61,6 +61,25 @@ pub async fn sdk_config(profile: &str, region: &str) -> SdkConfig {
         .await;
     let filtered = WithoutBedrockApiKey(loaded.clone());
     loaded.into_builder().service_config(filtered).build()
+}
+
+#[cfg(windows)]
+async fn credentials_provider(profile: &str) -> SharedCredentialsProvider {
+    match crate::credential_process::HiddenCredentialProcess::for_profile(profile).await {
+        Some(provider) => SharedCredentialsProvider::new(provider),
+        None => SharedCredentialsProvider::new(profile_provider(profile)),
+    }
+}
+
+#[cfg(not(windows))]
+async fn credentials_provider(profile: &str) -> SharedCredentialsProvider {
+    SharedCredentialsProvider::new(profile_provider(profile))
+}
+
+fn profile_provider(profile: &str) -> ProfileFileCredentialsProvider {
+    ProfileFileCredentialsProvider::builder()
+        .profile_name(profile)
+        .build()
 }
 
 /// How much the model reasons before answering. Haiku 5.5 defaults to medium.

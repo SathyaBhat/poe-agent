@@ -4,6 +4,8 @@
 //! replaceable. [`StrandsAgent`] is the implementation on the `strands` crate.
 
 pub mod bedrock;
+#[cfg(windows)]
+pub mod credential_process;
 pub mod patch_extract;
 pub mod patch_summary;
 mod strands_agent;
