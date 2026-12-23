@@ -508,3 +508,39 @@ async fn live_posts_over_the_line_limit_are_searchable_by_raw_line() {
         && l["summary"].is_null()
         && !l["raw_line"].as_str().unwrap().is_empty()));
 }
+
+/// POSTs one JSON-RPC message to `/mcp` with no Authorization header.
+async fn mcp(app: Router, message: serde_json::Value) -> (StatusCode, String) {
+    let request = Request::builder()
+        .method("POST")
+        .uri("/mcp")
+        .header(header::HOST, "localhost")
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::ACCEPT, "application/json, text/event-stream")
+        .body(Body::from(message.to_string()))
+        .unwrap();
+    let response = app.oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = response.into_body().collect().await.unwrap().to_bytes();
+    (status, String::from_utf8_lossy(&bytes).into_owned())
+}
+
+#[tokio::test]
+async fn mcp_lists_the_patch_tools_without_auth() {
+    let (status, body) = mcp(
+        unreachable_app(),
+        serde_json::json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    for tool in [
+        "get_status",
+        "list_patches",
+        "get_patch",
+        "list_patch_runs",
+        "search_patch_lines",
+        "run_patches",
+    ] {
+        assert!(body.contains(tool), "missing {tool}: {body}");
+    }
+}

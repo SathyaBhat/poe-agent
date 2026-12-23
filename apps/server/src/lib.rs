@@ -11,11 +11,14 @@
 //! - `GET /api/v1/patches/lines?q=&post_id=&direction=&area=&since=&limit=N`: change lines from
 //!   every stored post, newest post first, for questions like "when was Comet buffed?".
 //!
+//! `/mcp` (no auth) serves the read-only patch routes as MCP tools, see [`mcp`].
+//!
 //! [`scheduler`] runs the pipeline once every 6 hours.
 
 pub mod auth;
 pub mod config;
 pub mod healthcheck;
+pub mod mcp;
 pub mod patches;
 pub mod scheduler;
 
@@ -121,6 +124,7 @@ pub fn router(state: AppState, token: ApiToken) -> Router {
     Router::new()
         .route("/health", get(health))
         .nest("/api/v1", api)
+        .nest_service("/mcp", mcp::service(state.clone()))
         .with_state(state)
 }
 
@@ -139,23 +143,26 @@ async fn health(State(state): State<AppState>) -> (StatusCode, Json<Value>) {
 }
 
 /// Server version and the latest applied migration.
-async fn status(State(state): State<AppState>) -> Result<Json<Value>, StatusCode> {
+pub(crate) async fn server_status(pool: &PgPool) -> Result<Value, sqlx::Error> {
     let migration: Option<i64> =
         sqlx::query_scalar("SELECT max(version) FROM _sqlx_migrations WHERE success")
-            .fetch_one(&state.pool)
-            .await
-            .map_err(|error| {
-                tracing::error!(%error, "status: migration query failed");
-                StatusCode::INTERNAL_SERVER_ERROR
-            })?;
-    Ok(Json(json!({
+            .fetch_one(pool)
+            .await?;
+    Ok(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "migration": migration,
-    })))
+    }))
 }
 
-const DEFAULT_LIST_LIMIT: i64 = 20;
-const MAX_LIST_LIMIT: i64 = 100;
+async fn status(State(state): State<AppState>) -> Result<Json<Value>, StatusCode> {
+    server_status(&state.pool).await.map(Json).map_err(|error| {
+        tracing::error!(%error, "status: migration query failed");
+        StatusCode::INTERNAL_SERVER_ERROR
+    })
+}
+
+pub(crate) const DEFAULT_LIST_LIMIT: i64 = 20;
+pub(crate) const MAX_LIST_LIMIT: i64 = 100;
 
 #[derive(Deserialize)]
 struct LimitQuery {
@@ -248,7 +255,7 @@ fn bad_request(message: &str) -> Response {
 }
 
 /// A lowercase identifier such as `buff` or `passive_tree`, or `None` when empty.
-fn identifier(value: Option<String>, name: &str) -> Result<Option<String>, Response> {
+fn identifier(value: Option<String>, name: &str) -> Result<Option<String>, String> {
     let Some(value) = value
         .map(|v| v.trim().to_lowercase())
         .filter(|v| !v.is_empty())
@@ -256,40 +263,48 @@ fn identifier(value: Option<String>, name: &str) -> Result<Option<String>, Respo
         return Ok(None);
     };
     if value.len() > 32 || !value.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
-        return Err(bad_request(&format!("{name} must be a lowercase name")));
+        return Err(format!("{name} must be a lowercase name"));
     }
     Ok(Some(value))
 }
 
-async fn search_lines(State(state): State<AppState>, Query(query): Query<LinesQuery>) -> Response {
-    let text = query
-        .q
-        .map(|q| q.trim().to_owned())
-        .filter(|q| !q.is_empty());
+/// Validates the search parameters shared by the REST route and the MCP tool.
+pub(crate) fn line_query(
+    q: Option<String>,
+    post_id: Option<i64>,
+    direction: Option<String>,
+    area: Option<String>,
+    since: Option<chrono::DateTime<chrono::Utc>>,
+    limit: Option<i64>,
+) -> Result<patches::LineQuery, String> {
+    let text = q.map(|q| q.trim().to_owned()).filter(|q| !q.is_empty());
     if text
         .as_ref()
         .is_some_and(|q| q.chars().count() > MAX_QUERY_CHARS)
     {
-        return bad_request("q is too long");
+        return Err("q is too long".to_owned());
     }
-    let direction = match identifier(query.direction, "direction") {
-        Ok(value) => value,
-        Err(response) => return response,
-    };
-    let area = match identifier(query.area, "area") {
-        Ok(value) => value,
-        Err(response) => return response,
-    };
-    let line_query = patches::LineQuery {
+    Ok(patches::LineQuery {
         text,
-        post_id: query.post_id,
-        direction,
-        area,
-        since: query.since,
-        limit: query
-            .limit
-            .unwrap_or(DEFAULT_LINE_LIMIT)
-            .clamp(1, MAX_LINE_LIMIT),
+        post_id,
+        direction: identifier(direction, "direction")?,
+        area: identifier(area, "area")?,
+        since,
+        limit: limit.unwrap_or(DEFAULT_LINE_LIMIT).clamp(1, MAX_LINE_LIMIT),
+    })
+}
+
+async fn search_lines(State(state): State<AppState>, Query(query): Query<LinesQuery>) -> Response {
+    let line_query = match line_query(
+        query.q,
+        query.post_id,
+        query.direction,
+        query.area,
+        query.since,
+        query.limit,
+    ) {
+        Ok(line_query) => line_query,
+        Err(message) => return bad_request(&message),
     };
     match patches::search_lines(&state.pool, &line_query).await {
         Ok(lines) => Json(json!({ "lines": lines })).into_response(),

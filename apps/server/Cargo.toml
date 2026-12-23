@@ -15,6 +15,7 @@ axum = { version = "0.8.9", default-features = false, features = ["http1", "json
 chrono.workspace = true
 poe-core = { path = "../../crates/poe-core" }
 poe-sources = { path = "../../crates/poe-sources" }
+rmcp = { version = "3.17.0", features = ["server", "macros", "transport-streamable-http-server", "schemars"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
