@@ -213,7 +213,7 @@ async fn live_postgres_migrates_and_serves() {
     let bearer = format!("Bearer {TOKEN}");
     let (status, body) = send(app, "/api/v1/status", Some(&bearer)).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["migration"], 20261215000002_i64);
+    assert_eq!(body["migration"], 20261220000000_i64);
 }
 
 /// Line counts of the eight hotfix posts, newest first, as the splitter reads them.
@@ -234,7 +234,7 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = PgPoolOptions::new().connect(&url).await.unwrap();
     MIGRATOR.run(&pool).await.unwrap();
-    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications")
+    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications, patch_lines")
         .execute(&pool)
         .await
         .unwrap();
@@ -282,12 +282,60 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
     let (status, _) = send(app.clone(), "/api/v1/patches/1", auth).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 
+    // Every line of every post is searchable, with its classification.
+    assert_eq!(report["indexed"], 8);
+    let (status, body) = send(app.clone(), "/api/v1/patches/lines?limit=200", auth).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let lines = body["lines"].as_array().unwrap();
+    assert_eq!(
+        lines.len() as i64,
+        HOTFIX_LINES.iter().map(|(_, n)| n).sum::<i64>()
+    );
+    assert_eq!(lines[0]["post_id"], 6360, "newest post first");
+    assert_eq!(lines[0]["line"], 0);
+    assert_eq!(lines[0]["post_title"], "1.0.0 Hotfix 8");
+    assert_eq!(lines[0]["direction"], "buff");
+    assert_eq!(lines[0]["area"], "bug_fixes");
+    let word = lines[5]["raw_line"]
+        .as_str()
+        .unwrap()
+        .split_whitespace()
+        .max_by_key(|w| w.len())
+        .unwrap()
+        .to_uppercase();
+    let (_, body) = send(
+        app.clone(),
+        &format!("/api/v1/patches/lines?q={word}"),
+        auth,
+    )
+    .await;
+    let hits = body["lines"].as_array().unwrap();
+    assert!(!hits.is_empty(), "case-insensitive search for {word}");
+    assert!(
+        hits.iter()
+            .all(|h| { h.to_string().to_lowercase().contains(&word.to_lowercase()) })
+    );
+    let (_, body) = send(
+        app.clone(),
+        "/api/v1/patches/lines?post_id=2591&direction=buff&since=2026-01-01T00:00:00Z",
+        auth,
+    )
+    .await;
+    assert_eq!(body["lines"].as_array().unwrap().len(), 8);
+    let (_, body) = send(app.clone(), "/api/v1/patches/lines?direction=nerf", auth).await;
+    assert!(body["lines"].as_array().unwrap().is_empty());
+    let (_, body) = send(app.clone(), "/api/v1/patches/lines?q=100%25", auth).await;
+    assert!(body["lines"].is_array(), "a % is matched literally");
+    let (status, _) = send(app.clone(), "/api/v1/patches/lines?area=drop%20table", auth).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
     // Second run: nothing changed, so no model calls.
     let (status, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(report["unchanged"], 8);
     assert_eq!(report["model_calls"], 0);
     assert_eq!(report["notifications"], 0);
+    assert_eq!(report["indexed"], 0, "unchanged posts aren't reindexed");
     assert_eq!(stub.calls.load(Ordering::SeqCst), first_calls);
 
     // An edited post is processed again, and only that one.
@@ -299,8 +347,11 @@ async fn live_patch_run_stores_lists_and_skips_unchanged_posts() {
         report["notifications"], 1,
         "an edited post is a new version"
     );
+    assert_eq!(report["indexed"], 1);
     let (_, detail) = send(app.clone(), "/api/v1/patches/2591", auth).await;
     assert_eq!(detail["title"], "1.0.0 Hotfix 3 (edited)");
+    let (_, body) = send(app.clone(), "/api/v1/patches/lines?post_id=2591", auth).await;
+    assert_eq!(body["lines"][0]["post_title"], "1.0.0 Hotfix 3 (edited)");
 
     // A post left incomplete is retried on the next run until it is complete.
     source.edit_title(2591, "1.0.0 Hotfix 3");
@@ -353,7 +404,7 @@ async fn live_scheduler_and_manual_runs_queue_each_post_once() {
     let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
     let pool = PgPoolOptions::new().connect(&url).await.unwrap();
     MIGRATOR.run(&pool).await.unwrap();
-    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications")
+    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications, patch_lines")
         .execute(&pool)
         .await
         .unwrap();
@@ -414,4 +465,46 @@ async fn live_scheduler_and_manual_runs_queue_each_post_once() {
     .unwrap();
     assert_eq!(duplicates, 0);
     assert_eq!(stub.calls.load(Ordering::SeqCst), 8);
+}
+
+#[tokio::test]
+#[ignore = "needs DATABASE_URL pointing at an empty Postgres"]
+async fn live_posts_over_the_line_limit_are_searchable_by_raw_line() {
+    let url = std::env::var("DATABASE_URL").expect("DATABASE_URL");
+    let pool = PgPoolOptions::new().connect(&url).await.unwrap();
+    MIGRATOR.run(&pool).await.unwrap();
+    sqlx::query("TRUNCATE patch_posts, patch_runs, patch_notifications, patch_lines")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let options = RunOptions {
+        max_lines: 4,
+        ..RunOptions::default()
+    };
+    let pipeline = Pipeline::new(
+        FixtureSource::new(),
+        Arc::new(CountingStub::default()),
+        options,
+    );
+    let app = router(
+        AppState {
+            pool,
+            patches: Arc::new(pipeline),
+        },
+        ApiToken::new(TOKEN),
+    );
+    let bearer = format!("Bearer {TOKEN}");
+    let auth = Some(bearer.as_str());
+
+    let (_, report) = request(app.clone(), "POST", "/api/v1/patches/run", auth).await;
+    assert_eq!(report["skipped"].as_array().unwrap().len(), 2, "{report}");
+    assert_eq!(report["indexed"], 8);
+
+    // 2591 has 8 lines, over the limit: listed by raw line, unclassified.
+    let (_, body) = send(app, "/api/v1/patches/lines?post_id=2591", auth).await;
+    let lines = body["lines"].as_array().unwrap();
+    assert_eq!(lines.len(), 8);
+    assert!(lines.iter().all(|l| l["direction"].is_null()
+        && l["summary"].is_null()
+        && !l["raw_line"].as_str().unwrap().is_empty()));
 }

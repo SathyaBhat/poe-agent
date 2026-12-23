@@ -8,6 +8,7 @@ use strands::types::{ToolResultContent, ToolResultStatus};
 use strands::{Agent, AgentResult, AgentStreamEvent};
 use strands::{ModelSource, ToolSource};
 
+use crate::patch_history::PatchTools;
 use crate::tools::Lookups;
 
 use crate::{AgentError, AgentEvent, ChatAgent, Reply, TokenUsage};
@@ -19,15 +20,19 @@ pub struct StrandsAgent {
 
 impl StrandsAgent {
     /// Builds an agent on `model` with the poe-agent tools and `system_prompt`. With `lookups`,
-    /// the agent can look up gems, items and mechanics.
+    /// the agent can look up gems, items and mechanics; with `patches`, the patch-notes history.
     pub fn new(
         model: impl Into<ModelSource>,
         system_prompt: &str,
         lookups: Option<Lookups>,
+        patches: Option<PatchTools>,
     ) -> Result<Self, AgentError> {
         let mut tools: Vec<ToolSource> = vec![crate::tools::CheckResistance.into()];
         if let Some(lookups) = lookups {
             tools.extend(Arc::new(lookups).tools());
+        }
+        if let Some(patches) = patches {
+            tools.extend(Arc::new(patches).tools());
         }
         let agent = Agent::builder()
             .model(model)
@@ -165,7 +170,7 @@ mod tests {
             .with_usage(Usage::new(100, 20, 120)),
             MockTurn::text("Fire is 15 short of the cap.").with_usage(Usage::new(150, 10, 160)),
         ]);
-        let mut agent = StrandsAgent::new(model.clone(), "test", None).unwrap();
+        let mut agent = StrandsAgent::new(model.clone(), "test", None, None).unwrap();
 
         let mut events = Vec::new();
         let reply = agent
@@ -214,7 +219,7 @@ mod tests {
     #[tokio::test]
     async fn reset_starts_a_new_conversation() {
         let model = MockModel::from_turns([MockTurn::text("one"), MockTurn::text("two")]);
-        let mut agent = StrandsAgent::new(model.clone(), "test", None).unwrap();
+        let mut agent = StrandsAgent::new(model.clone(), "test", None, None).unwrap();
 
         agent.send("first", &mut |_| {}).await.unwrap();
         agent.reset();

@@ -1,7 +1,10 @@
 //! The agent's thread: a tokio runtime that owns the [`ChatAgent`] and answers one prompt at a
 //! time.
 
+use std::sync::Arc;
+
 use agent::bedrock::{self, ModelChoice};
+use agent::patch_history::{PatchHistory, PatchTools};
 use agent::tools::Lookups;
 use agent::{AgentEvent, ChatAgent, Reply, StrandsAgent};
 use poe_sources::poe2db::Poe2DbClient;
@@ -20,7 +23,10 @@ doesn't change. Don't explain or convert between act and endgame penalties unles
 resistance total before any penalty, call check_resistance for each element instead of doing \
 the arithmetic yourself. Path of Exile 2 changes often and you may not know a gem, item or mechanic, so look up any name \
 you aren't sure of before answering: lookup_wiki explains how a thing works, and lookup_poe2db \
-gives exact numbers such as a gem's damage per level. Say when neither had anything.";
+gives exact numbers such as a gem's damage per level. Say when neither had anything. For \
+anything about patches, such as what changed, when something was buffed or nerfed, or what the \
+latest hotfix did, use list_patches and search_patch_notes and answer from the patch notes they \
+return, naming the patch and its date, instead of from memory.";
 
 const USER_AGENT: &str = concat!(
     "poe-agent-desktop/",
@@ -54,7 +60,8 @@ pub struct AgentHandle {
 }
 
 /// Starts the worker thread. It exits when the window drops its [`AgentHandle`].
-pub fn spawn(choice: ModelChoice) -> AgentHandle {
+/// `patches` is where the patch-history tools read from.
+pub fn spawn(choice: ModelChoice, patches: Arc<dyn PatchHistory>) -> AgentHandle {
     let (command_tx, command_rx) = mpsc::unbounded_channel();
     let (event_tx, event_rx) = mpsc::unbounded_channel();
     std::thread::Builder::new()
@@ -71,7 +78,7 @@ pub fn spawn(choice: ModelChoice) -> AgentHandle {
                     return;
                 }
             };
-            runtime.block_on(run(choice, command_rx, event_tx));
+            runtime.block_on(run(choice, patches, command_rx, event_tx));
         })
         .expect("spawn the agent thread");
     AgentHandle {
@@ -82,6 +89,7 @@ pub fn spawn(choice: ModelChoice) -> AgentHandle {
 
 async fn run(
     choice: ModelChoice,
+    patches: Arc<dyn PatchHistory>,
     mut commands: mpsc::UnboundedReceiver<Command>,
     events: mpsc::UnboundedSender<WorkerEvent>,
 ) {
@@ -96,7 +104,12 @@ async fn run(
     let lookups = lookups()
         .inspect_err(|error| tracing::warn!(%error, "lookups are off"))
         .ok();
-    let mut agent = match StrandsAgent::new(model, SYSTEM_PROMPT, lookups) {
+    let mut agent = match StrandsAgent::new(
+        model,
+        SYSTEM_PROMPT,
+        lookups,
+        Some(PatchTools::new(patches)),
+    ) {
         Ok(agent) => agent,
         Err(error) => {
             let _ = events.send(WorkerEvent::Failed(error.to_string()));

@@ -3,20 +3,26 @@
 //! Posts are stored by id with their content hash. A run extracts a post only when it is new,
 //! GGG edited it, or its last extraction left lines unclassified, so a run over unchanged posts
 //! makes no model calls.
+//!
+//! Every change line of every stored post also goes into `patch_lines`, with its classification
+//! when the post was extracted, so the history can be searched ("when was Comet nerfed?"). Posts
+//! over the line limit are indexed by their raw lines.
 
 use std::collections::HashMap;
 
 use agent::TokenUsage;
 use agent::patch_extract::{ChangeClassifier, ExtractOptions, extract, lines_of};
-use agent::patch_summary::summarize;
+use agent::patch_summary::{area_of, group_of, summarize};
 use chrono::{DateTime, Utc};
+use poe_core::patch::PatchChange;
 use poe_sources::patch_notes::{PatchNotesSource, PatchPost, PostStatus, classify};
 use poe_sources::patch_sections::split;
 use serde::Serialize;
 use sqlx::PgPool;
 
-/// Posts fetched per run. The site lists newest first.
-pub const DEFAULT_FETCH_LIMIT: u32 = 10;
+/// Posts fetched per run: the whole history, so every post is stored and searchable. The site
+/// lists newest first, 40 posts per request; it had 20 patch-notes posts on 2026-12-20.
+pub const DEFAULT_FETCH_LIMIT: u32 = poe_sources::patch_notes::MAX_POSTS;
 /// Posts with more change lines than this are stored but not extracted, so a major patch (the
 /// 1.0.0 notes have 2,007 lines) doesn't run on the model without someone deciding to.
 pub const DEFAULT_MAX_LINES: usize = 500;
@@ -54,6 +60,8 @@ pub struct RunReport {
     pub model_calls: usize,
     pub input_tokens: u64,
     pub output_tokens: u64,
+    /// Posts whose lines were (re)written to `patch_lines`.
+    pub indexed: usize,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -119,7 +127,8 @@ pub async fn run_once(
             );
             tracing::warn!(post = id, title = %post.title, %reason, "not extracting post");
             sqlx::query(
-                "UPDATE patch_posts SET skipped_reason = $2, line_count = $3 WHERE id = $1",
+                "UPDATE patch_posts SET skipped_reason = $2, line_count = $3, lines_hash = NULL \
+                 WHERE id = $1",
             )
             .bind(id)
             .bind(&reason)
@@ -150,7 +159,7 @@ pub async fn run_once(
         sqlx::query(
             "UPDATE patch_posts SET processed_hash = $2, processed_at = now(), line_count = $3, \
              change_count = $4, complete = $5, changes = $6, summary = $7, summary_markdown = $8, \
-             skipped_reason = NULL WHERE id = $1",
+             skipped_reason = NULL, lines_hash = NULL WHERE id = $1",
         )
         .bind(id)
         .bind(&post.content_hash)
@@ -186,12 +195,14 @@ pub async fn run_once(
     }
     report.input_tokens = usage.input;
     report.output_tokens = usage.output;
+    report.indexed = index_stale_posts(pool).await?;
     tracing::info!(
         fetched = report.fetched,
         processed = report.processed.len(),
         skipped = report.skipped.len(),
         unchanged = report.unchanged,
         notifications = report.notifications,
+        indexed = report.indexed,
         model_calls = report.model_calls,
         "patch run finished"
     );
@@ -312,7 +323,8 @@ async fn upsert_post(pool: &PgPool, id: i64, post: &PatchPost) -> Result<(), sql
         "INSERT INTO patch_posts (id, title, url, author, created_at, content, content_hash) \
          VALUES ($1, $2, $3, $4, $5, $6, $7) \
          ON CONFLICT (id) DO UPDATE SET title = $2, url = $3, author = $4, created_at = $5, \
-         content = $6, content_hash = $7, fetched_at = now()",
+         content = $6, content_hash = $7, fetched_at = now(), \
+         lines_hash = CASE WHEN patch_posts.content_hash = $7 THEN patch_posts.lines_hash END",
     )
     .bind(id)
     .bind(&post.title)
@@ -377,4 +389,219 @@ pub async fn get_post(pool: &PgPool, id: i64) -> Result<Option<PostDetail>, sqlx
     .bind(id)
     .fetch_optional(pool)
     .await
+}
+
+/// Rewrites `patch_lines` for every post whose lines are missing or out of date, and returns how
+/// many it rewrote. Makes no model calls: classifications come from the stored `changes`.
+pub async fn index_stale_posts(pool: &PgPool) -> Result<usize, PipelineError> {
+    let stale: Vec<(i64,)> =
+        sqlx::query_as("SELECT id FROM patch_posts WHERE lines_hash IS DISTINCT FROM content_hash")
+            .fetch_all(pool)
+            .await?;
+    for (id,) in &stale {
+        index_post(pool, *id).await?;
+    }
+    Ok(stale.len())
+}
+
+/// Rewrites one post's rows in `patch_lines` from its stored content and, when they are for the
+/// same content, its stored changes.
+async fn index_post(pool: &PgPool, id: i64) -> Result<(), PipelineError> {
+    let (content, content_hash, changes): (serde_json::Value, String, Option<serde_json::Value>) =
+        sqlx::query_as(
+            "SELECT content, content_hash, \
+             CASE WHEN processed_hash = content_hash AND skipped_reason IS NULL THEN changes END \
+             FROM patch_posts WHERE id = $1",
+        )
+        .bind(id)
+        .fetch_one(pool)
+        .await?;
+    let changes: Vec<PatchChange> = match changes {
+        Some(changes) => serde_json::from_value(changes)?,
+        None => Vec::new(),
+    };
+    let by_line: HashMap<usize, &PatchChange> = changes.iter().map(|c| (c.line, c)).collect();
+    let split = split(&content);
+    let lines = lines_of(&split.sections);
+
+    let mut tx = pool.begin().await?;
+    sqlx::query("DELETE FROM patch_lines WHERE post_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    for line in &lines {
+        let change = by_line.get(&line.id).copied();
+        let entities: Option<Vec<String>> =
+            change.map(|c| c.entities.iter().map(|e| e.name.clone()).collect());
+        let summary = change.map(|c| c.summary.clone());
+        let search_text = search_text(
+            &line.section_path,
+            &line.parents,
+            &line.text,
+            entities.as_deref().unwrap_or_default(),
+            summary.as_deref().unwrap_or_default(),
+        );
+        sqlx::query(
+            "INSERT INTO patch_lines (post_id, line, content_hash, section_path, parents, \
+             raw_line, entities, kind, direction, area, change_group, summary, search_text) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+        )
+        .bind(id)
+        .bind(count(line.id))
+        .bind(&content_hash)
+        .bind(&line.section_path)
+        .bind(&line.parents)
+        .bind(&line.text)
+        .bind(&entities)
+        .bind(change.map(|c| enum_str(&c.kind)))
+        .bind(change.map(|c| enum_str(&c.direction)))
+        .bind(change.map(|c| enum_str(&area_of(c))))
+        .bind(change.map(|c| enum_str(&group_of(c))))
+        .bind(&summary)
+        .bind(&search_text)
+        .execute(&mut *tx)
+        .await?;
+    }
+    sqlx::query("UPDATE patch_posts SET lines_hash = $2 WHERE id = $1")
+        .bind(id)
+        .bind(&content_hash)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+/// The lowercase text a search matches against.
+fn search_text(
+    section_path: &[String],
+    parents: &[String],
+    raw_line: &str,
+    entities: &[String],
+    summary: &str,
+) -> String {
+    section_path
+        .iter()
+        .chain(parents)
+        .map(String::as_str)
+        .chain([raw_line])
+        .chain(entities.iter().map(String::as_str))
+        .chain([summary])
+        .collect::<Vec<_>>()
+        .join("\n")
+        .to_lowercase()
+}
+
+/// A unit enum's serde name, such as `"buff"` or `"passive_tree"`.
+fn enum_str(value: &impl Serialize) -> String {
+    match serde_json::to_value(value) {
+        Ok(serde_json::Value::String(name)) => name,
+        _ => String::new(),
+    }
+}
+
+/// What to search the line history for. Every set field must match.
+#[derive(Debug, Clone, Default)]
+pub struct LineQuery {
+    /// Words that must all appear (case-insensitive) in the line, its headings, parent bullets,
+    /// entities or summary.
+    pub text: Option<String>,
+    pub post_id: Option<i64>,
+    pub direction: Option<String>,
+    pub area: Option<String>,
+    pub since: Option<DateTime<Utc>>,
+    pub limit: i64,
+}
+
+/// One matching line, with the post it is from.
+#[derive(Debug, Clone, Serialize, sqlx::FromRow)]
+pub struct LineHit {
+    pub post_id: i64,
+    pub post_title: String,
+    pub post_url: String,
+    pub posted_at: DateTime<Utc>,
+    pub line: i32,
+    pub section_path: Vec<String>,
+    pub parents: Vec<String>,
+    pub raw_line: String,
+    pub entities: Option<Vec<String>>,
+    pub kind: Option<String>,
+    pub direction: Option<String>,
+    pub area: Option<String>,
+    pub summary: Option<String>,
+}
+
+/// Lines matching `query`, newest post first, then in document order.
+pub async fn search_lines(pool: &PgPool, query: &LineQuery) -> Result<Vec<LineHit>, sqlx::Error> {
+    let mut sql = sqlx::QueryBuilder::new(
+        "SELECT l.post_id, p.title AS post_title, p.url AS post_url, p.created_at AS posted_at, \
+         l.line, l.section_path, l.parents, l.raw_line, l.entities, l.kind, l.direction, l.area, \
+         l.summary FROM patch_lines l JOIN patch_posts p ON p.id = l.post_id WHERE TRUE",
+    );
+    for word in query.text.as_deref().unwrap_or_default().split_whitespace() {
+        sql.push(" AND l.search_text LIKE ")
+            .push_bind(format!("%{}%", escape_like(&word.to_lowercase())))
+            .push(" ESCAPE '\\'");
+    }
+    if let Some(post_id) = query.post_id {
+        sql.push(" AND l.post_id = ").push_bind(post_id);
+    }
+    if let Some(direction) = &query.direction {
+        sql.push(" AND l.direction = ").push_bind(direction.clone());
+    }
+    if let Some(area) = &query.area {
+        sql.push(" AND l.area = ").push_bind(area.clone());
+    }
+    if let Some(since) = query.since {
+        sql.push(" AND p.created_at >= ").push_bind(since);
+    }
+    sql.push(" ORDER BY p.created_at DESC, l.post_id DESC, l.line LIMIT ")
+        .push_bind(query.limit);
+    sql.build_query_as().fetch_all(pool).await
+}
+
+/// `text` with LIKE wildcards escaped, for use with `ESCAPE '\'`.
+fn escape_like(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        if matches!(c, '\\' | '%' | '_') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn like_wildcards_are_escaped() {
+        assert_eq!(escape_like("50%_a\\b"), "50\\%\\_a\\\\b");
+        assert_eq!(escape_like("comet"), "comet");
+    }
+
+    #[test]
+    fn search_text_is_lowercase_and_covers_every_part() {
+        let text = search_text(
+            &["Skill Changes".into()],
+            &["Comet:".into()],
+            "Now deals 10% more Damage",
+            &["Comet".into()],
+            "Comet deals more damage.",
+        );
+        assert_eq!(
+            text,
+            "skill changes\ncomet:\nnow deals 10% more damage\ncomet\ncomet deals more damage."
+        );
+    }
+
+    #[test]
+    fn enums_use_their_serde_names() {
+        assert_eq!(enum_str(&poe_core::patch::Direction::Buff), "buff");
+        assert_eq!(
+            enum_str(&agent::patch_summary::Area::PassiveTree),
+            "passive_tree"
+        );
+    }
 }

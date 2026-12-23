@@ -7,8 +7,8 @@
 //! GET /internal-api/community/posts?limit=N&offset=0&sort=new&tags[]=patch-notes
 //! ```
 //!
-//! Each list entry already includes the full post body as a ProseMirror document,
-//! so one request per run is enough. Because the API is undocumented, parsing is
+//! Each list entry already includes the full post body as a ProseMirror document, so one
+//! request per page of up to 40 posts is enough. Because the API is undocumented, parsing is
 //! strict: any missing field or unexpected shape is an error, never a silent skip.
 
 use std::collections::HashMap;
@@ -26,6 +26,9 @@ pub const DEFAULT_BASE_URL: &str = "https://pathofexile2.com";
 pub const PATCH_NOTES_TAG: &str = "patch-notes";
 /// Largest page size the site itself requests.
 pub const MAX_LIMIT: u32 = 40;
+/// Most posts one [`PatchNotesSource::latest`] call fetches, over several pages. Enough for the
+/// whole history for years; the site had 20 patch-notes posts on 2026-12-20.
+pub const MAX_POSTS: u32 = 1000;
 
 const POSTS_PATH: &str = "/internal-api/community/posts";
 
@@ -65,7 +68,7 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// A source of patch-notes posts, newest first.
+/// A source of patch-notes posts, newest first. `limit` can exceed one page.
 ///
 /// Kept as a trait so the forum HTML (or anything else) can stand in if the JSON API changes.
 pub trait PatchNotesSource {
@@ -103,15 +106,51 @@ impl Poe2CommunityClient {
 }
 
 impl PatchNotesSource for Poe2CommunityClient {
+    /// Pages through the list [`MAX_LIMIT`] posts at a time until it has `limit` posts or the
+    /// site has no more.
     async fn latest(&self, limit: u32) -> Result<Vec<PatchPost>> {
+        let limit = limit.clamp(1, MAX_POSTS);
+        let mut posts: Vec<PatchPost> = Vec::new();
+        while posts.len() < limit as usize {
+            let want = (limit - posts.len() as u32).min(MAX_LIMIT);
+            let page = self.page(want, posts.len() as u32).await?;
+            let done = page.posts.len() < want as usize
+                || page
+                    .total
+                    .is_some_and(|total| (posts.len() + page.posts.len()) as u64 >= total);
+            // A post published between two requests shifts the next page by one; skip repeats.
+            for post in page.posts {
+                if !posts.iter().any(|p| p.id == post.id) {
+                    posts.push(post);
+                }
+            }
+            if done {
+                break;
+            }
+        }
+        posts.truncate(limit as usize);
+        tracing::debug!(count = posts.len(), "fetched patch-notes posts");
+        Ok(posts)
+    }
+}
+
+#[derive(Debug)]
+struct Page {
+    posts: Vec<PatchPost>,
+    total: Option<u64>,
+}
+
+impl Poe2CommunityClient {
+    async fn page(&self, limit: u32, offset: u32) -> Result<Page> {
         let url = format!("{}{POSTS_PATH}", self.base_url);
         let limit = limit.clamp(1, MAX_LIMIT).to_string();
+        let offset = offset.to_string();
         let resp = self
             .http
             .get(&url)
             .query(&[
                 ("limit", limit.as_str()),
-                ("offset", "0"),
+                ("offset", offset.as_str()),
                 ("sort", "new"),
                 ("tags[]", PATCH_NOTES_TAG),
             ])
@@ -141,12 +180,10 @@ impl PatchNotesSource for Poe2CommunityClient {
             url: url.clone(),
             source,
         })?;
-        let posts = parse_list(&body, &self.base_url).map_err(|reason| Error::UnexpectedShape {
+        parse_list(&body, &self.base_url).map_err(|reason| Error::UnexpectedShape {
             url: url.clone(),
             reason,
-        })?;
-        tracing::debug!(count = posts.len(), "fetched patch-notes posts");
-        Ok(posts)
+        })
     }
 }
 
@@ -165,6 +202,9 @@ struct Meta {
 #[serde(rename_all = "camelCase")]
 struct Pagination {
     count: u64,
+    /// Posts across all pages.
+    #[serde(default)]
+    total: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -191,7 +231,7 @@ struct RawAuthor {
 }
 
 /// Parses a list response body. Errors describe what didn't match.
-fn parse_list(body: &[u8], base_url: &str) -> std::result::Result<Vec<PatchPost>, String> {
+fn parse_list(body: &[u8], base_url: &str) -> std::result::Result<Page, String> {
     let list: ListResponse = serde_json::from_slice(body).map_err(|e| e.to_string())?;
     if list.meta.pagination.count != list.data.len() as u64 {
         return Err(format!(
@@ -200,10 +240,13 @@ fn parse_list(body: &[u8], base_url: &str) -> std::result::Result<Vec<PatchPost>
             list.data.len()
         ));
     }
-    list.data
+    let total = list.meta.pagination.total;
+    let posts = list
+        .data
         .into_iter()
         .map(|raw| into_post(raw, base_url))
-        .collect()
+        .collect::<std::result::Result<_, _>>()?;
+    Ok(Page { posts, total })
 }
 
 fn into_post(raw: RawPost, base_url: &str) -> std::result::Result<PatchPost, String> {

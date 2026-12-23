@@ -7,6 +7,22 @@ share one version number, set in the workspace `Cargo.toml`.
 
 ## [Unreleased]
 
+### Added
+
+- The chat can answer questions about patch history, such as "when was Comet buffed?" or
+  "what did the last hotfix change?". Two new agent tools, `list_patches` and
+  `search_patch_notes`, read every stored patch-notes and hotfix post from the server and
+  cite the patch and date. They need a connected server.
+- Server: `GET /api/v1/patches/lines` searches every change line of every stored post, by
+  text, post, direction, area and date. Posts over the extraction line limit are searchable
+  by their raw lines.
+
+### Changed
+
+- Server: each run now fetches the whole patch-notes history (paging 40 posts at a time)
+  instead of the latest 10, so older posts are stored too. Unchanged posts still make no
+  model calls.
+
 ### Fixed
 
 - Desktop: a console window no longer flashes up the first time a chat message is sent.

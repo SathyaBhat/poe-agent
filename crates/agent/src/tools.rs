@@ -184,6 +184,36 @@ pub fn summarize_result(name: &str, ok: bool, output: &serde_json::Value) -> Str
             }
             clip_after_link(&line, link)
         }
+        "list_patches" => {
+            let posts = output.get("posts").and_then(Value::as_array);
+            let count = posts.map_or(0, Vec::len);
+            match posts.and_then(|p| p.first()).and_then(|p| p.get("title")) {
+                Some(Value::String(newest)) => clip(&format!("{count} posts, newest {newest}")),
+                _ => format!("{count} posts"),
+            }
+        }
+        "search_patch_notes" => {
+            let lines = output.get("lines").and_then(Value::as_array);
+            let count = lines.map_or(0, Vec::len);
+            let mut posts: Vec<&str> = Vec::new();
+            for title in lines
+                .into_iter()
+                .flatten()
+                .filter_map(|l| l.get("post_title").and_then(Value::as_str))
+            {
+                if !posts.contains(&title) {
+                    posts.push(title);
+                }
+            }
+            match (count, posts.len()) {
+                (0, _) => "no matching lines".to_owned(),
+                (_, 1) => clip(&format!("{count} lines from {}", posts[0])),
+                (_, n) => clip(&format!(
+                    "{count} lines from {n} posts, newest {}",
+                    posts[0]
+                )),
+            }
+        }
         _ => clip(&output.to_string()),
     }
 }
@@ -305,6 +335,28 @@ mod tests {
         assert_eq!(
             summarize_result("lookup_poe2db", true, &output),
             "[Soulrend](https://poe2db.tw/us/Soulrend) Spell · Projectile, Chaos, 2 levels"
+        );
+    }
+
+    #[test]
+    fn summarizes_patch_searches_by_their_posts() {
+        let output = json!({"lines": [
+            {"post_title": "1.0.0c Patch Notes", "raw_line": "a"},
+            {"post_title": "1.0.0c Patch Notes", "raw_line": "b"},
+            {"post_title": "1.0.0b Hotfix", "raw_line": "c"},
+        ]});
+        assert_eq!(
+            summarize_result("search_patch_notes", true, &output),
+            "3 lines from 2 posts, newest 1.0.0c Patch Notes"
+        );
+        assert_eq!(
+            summarize_result("search_patch_notes", true, &json!({"lines": []})),
+            "no matching lines"
+        );
+        let posts = json!({"posts": [{"title": "1.0.0c Hotfix 5"}, {"title": "x"}]});
+        assert_eq!(
+            summarize_result("list_patches", true, &posts),
+            "2 posts, newest 1.0.0c Hotfix 5"
         );
     }
 

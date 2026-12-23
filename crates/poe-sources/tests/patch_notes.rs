@@ -144,3 +144,78 @@ async fn live_latest_three() {
             .all(|(_, s)| *s == PostStatus::Unchanged)
     );
 }
+
+fn generated_page(ids: std::ops::Range<u64>, total: u64) -> String {
+    let posts: Vec<serde_json::Value> = ids
+        .map(|id| {
+            serde_json::json!({
+                "id": id, "title": format!("Post {id}"),
+                "createTime": "2026-12-13T03:16:09+00:00", "type": "patch_notes",
+                "tags": [{"id": "patch-notes"}], "author": {"name": "a"},
+                "content": {"type": "doc", "content": []}
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "data": posts,
+        "meta": {"pagination": {"count": posts.len(), "total": total}}
+    })
+    .to_string()
+}
+
+#[tokio::test]
+async fn pages_through_the_whole_history() {
+    let server = MockServer::start().await;
+    for (offset, ids) in [("0", 0..40), ("40", 40..80), ("80", 80..95)] {
+        Mock::given(method("GET"))
+            .and(path("/internal-api/community/posts"))
+            .and(query_param("offset", offset))
+            .and(query_param("limit", "40"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(generated_page(ids, 95)))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    let client = Poe2CommunityClient::with_base_url(UA, &server.uri()).unwrap();
+
+    let posts = client
+        .latest(poe_sources::patch_notes::MAX_POSTS)
+        .await
+        .unwrap();
+
+    assert_eq!(posts.len(), 95);
+    assert!(posts.iter().enumerate().all(|(i, p)| p.id == i as u64));
+}
+
+#[tokio::test]
+async fn a_small_limit_takes_one_page() {
+    let server = MockServer::start().await;
+    Mock::given(method("GET"))
+        .and(query_param("offset", "0"))
+        .and(query_param("limit", "5"))
+        .respond_with(ResponseTemplate::new(200).set_body_string(generated_page(0..5, 95)))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let client = Poe2CommunityClient::with_base_url(UA, &server.uri()).unwrap();
+
+    assert_eq!(client.latest(5).await.unwrap().len(), 5);
+}
+
+/// Pages through the whole real history. Run with `cargo test -p poe-sources -- --ignored`.
+#[tokio::test]
+#[ignore = "network: calls pathofexile2.com"]
+async fn live_whole_history() {
+    let client = Poe2CommunityClient::new(UA).unwrap();
+    let posts = client
+        .latest(poe_sources::patch_notes::MAX_POSTS)
+        .await
+        .unwrap();
+    println!(
+        "{} posts, oldest {}",
+        posts.len(),
+        posts.last().unwrap().title
+    );
+    assert!(posts.len() >= 20);
+    assert!(posts.windows(2).all(|w| w[0].id != w[1].id));
+}

@@ -6708,6 +6708,7 @@ name = "poe-agent-desktop"
 version = "0.3.0"
 dependencies = [
  "agent",
+ "async-trait",
  "chrono",
  "dirs 7.0.0",
  "embed-resource",

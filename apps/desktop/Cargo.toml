@@ -10,6 +10,7 @@ publish = false
 
 [dependencies]
 agent = { path = "../../crates/agent" }
+async-trait = "0.1"
 chrono.workspace = true
 dirs = "7.0.0"
 gpui-kit = "=0.13.0"

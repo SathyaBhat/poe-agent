@@ -38,7 +38,6 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let agent = worker::spawn(choice);
     let runtime = net::start_runtime();
     let characters = settings::characters_path()
         .map(|path| data::characters::load_from(&path))
@@ -52,6 +51,9 @@ fn main() {
     if server.is_none() {
         tracing::info!("no saved server; showing sample patch notes");
     }
+    let server_slot = net::ServerSlot::default();
+    server_slot.set(server.clone());
+    let agent = worker::spawn(choice, std::sync::Arc::new(server_slot.clone()));
 
     gpui_kit::application()
         .with_assets(gpui_kit::assets::AllAssets)
@@ -80,7 +82,15 @@ fn main() {
             gpui_kit::open_window(options, cx, move |window, cx| {
                 cx.new(|cx| {
                     app::Shell::new(
-                        agent, choice, settings, server, runtime, characters, window, cx,
+                        agent,
+                        choice,
+                        settings,
+                        server,
+                        server_slot,
+                        runtime,
+                        characters,
+                        window,
+                        cx,
                     )
                 })
             })

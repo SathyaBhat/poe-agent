@@ -13,7 +13,7 @@ use tokio::runtime::Handle;
 use crate::data::characters::{
     BuildEntry, Character, add_build, remove_build, replace_build, save_to,
 };
-use crate::net::Server;
+use crate::net::{Server, ServerSlot};
 use crate::settings::{self, Settings};
 use crate::theme::{Palette, palette};
 use crate::ui::{dot, icon, kicker};
@@ -61,6 +61,7 @@ impl Shell {
         model: ModelChoice,
         settings: Settings,
         server: Option<Server>,
+        server_slot: ServerSlot,
         runtime: Handle,
         characters: Vec<Character>,
         window: &mut Window,
@@ -88,13 +89,15 @@ impl Shell {
             cx.subscribe(&patches, |this, _, event, cx| match event {
                 PatchesEvent::OpenSettings => this.go(Page::Settings, cx),
             }),
-            cx.subscribe(&connect, |this, _, event, cx| match event {
+            cx.subscribe(&connect, move |this, _, event, cx| match event {
                 ConnectEvent::Connected(server) => {
+                    server_slot.set(Some(server.clone()));
                     this.patches
                         .update(cx, |view, cx| view.set_server(Some(server.clone()), cx));
                     this.finish_welcome(cx);
                 }
                 ConnectEvent::Disconnected => {
+                    server_slot.set(None);
                     this.patches
                         .update(cx, |view, cx| view.set_server(None, cx));
                     cx.notify();

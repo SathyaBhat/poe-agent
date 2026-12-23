@@ -7,6 +7,7 @@ pub mod bedrock;
 #[cfg(windows)]
 pub mod credential_process;
 pub mod patch_extract;
+pub mod patch_history;
 pub mod patch_summary;
 mod strands_agent;
 pub mod tools;

@@ -4,8 +4,10 @@
 //! reqwest needs a tokio runtime and GPUI's executor isn't one, so requests run on a small
 //! runtime thread and the UI awaits the join handle.
 
+use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
+use agent::patch_history::{LineSearch, PatchHistory};
 use serde::de::DeserializeOwned;
 use tokio::runtime::Handle;
 use tokio::task::JoinSet;
@@ -127,6 +129,15 @@ impl Server {
             .map_err(|e| e.to_string())?
     }
 
+    /// `GET path` on the server's runtime, as JSON.
+    async fn get_json(&self, path: String) -> Result<serde_json::Value, String> {
+        let this = self.clone();
+        self.runtime
+            .spawn(async move { this.get(&path, READ_TIMEOUT).await })
+            .await
+            .map_err(|e| e.to_string())?
+    }
+
     /// Asks the server to fetch and process new posts now.
     pub async fn check_for_new(&self) -> Result<RunReport, String> {
         let this = self.clone();
@@ -171,6 +182,67 @@ impl Server {
             format!("The request to {} failed", self.host())
         }
     }
+}
+
+/// The connected server, shared with the agent's patch-history tools. The window updates it when
+/// the user connects or disconnects.
+#[derive(Clone, Default)]
+pub struct ServerSlot(Arc<RwLock<Option<Server>>>);
+
+impl ServerSlot {
+    pub fn set(&self, server: Option<Server>) {
+        *self.0.write().unwrap_or_else(|e| e.into_inner()) = server;
+    }
+
+    fn get(&self) -> Result<Server, String> {
+        self.0
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+            .ok_or_else(|| {
+                "No patch-notes server is connected, so the patch history isn't available. \
+                 The user can connect one in Settings."
+                    .to_owned()
+            })
+    }
+}
+
+#[async_trait::async_trait]
+impl PatchHistory for ServerSlot {
+    async fn posts(&self, limit: u32) -> Result<serde_json::Value, String> {
+        self.get()?
+            .get_json(format!("/patches?limit={limit}"))
+            .await
+    }
+
+    async fn lines(&self, search: &LineSearch) -> Result<serde_json::Value, String> {
+        let query = lines_query(search)?;
+        self.get()?
+            .get_json(format!("/patches/lines?{query}"))
+            .await
+    }
+}
+
+/// The query string for `GET /patches/lines`.
+fn lines_query(search: &LineSearch) -> Result<String, String> {
+    let mut url = reqwest::Url::parse("http://query").map_err(|e| e.to_string())?;
+    {
+        let mut pairs = url.query_pairs_mut();
+        let fields = [
+            ("q", search.text.clone()),
+            ("post_id", search.post_id.map(|id| id.to_string())),
+            ("direction", search.direction.clone()),
+            ("area", search.area.clone()),
+            ("since", search.since.clone()),
+            ("limit", Some(search.limit.to_string())),
+        ];
+        for (key, value) in fields {
+            if let Some(value) = value {
+                pairs.append_pair(key, &value);
+            }
+        }
+    }
+    Ok(url.query().unwrap_or_default().to_owned())
 }
 
 async fn read_json<T: DeserializeOwned>(response: reqwest::Response) -> Result<T, String> {
@@ -252,7 +324,22 @@ pub fn pobb_id(link: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::pobb_id;
+    use super::{LineSearch, lines_query, pobb_id};
+
+    #[test]
+    fn line_searches_are_url_encoded() {
+        let search = LineSearch {
+            text: Some("Comet & 50%".into()),
+            direction: Some("buff".into()),
+            since: Some("2026-12-14T00:00:00Z".into()),
+            limit: 40,
+            ..LineSearch::default()
+        };
+        assert_eq!(
+            lines_query(&search).unwrap(),
+            "q=Comet+%26+50%25&direction=buff&since=2026-12-14T00%3A00%3A00Z&limit=40"
+        );
+    }
 
     #[test]
     fn pobb_links() {

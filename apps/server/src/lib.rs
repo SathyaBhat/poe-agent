@@ -8,6 +8,8 @@
 //! - `GET /api/v1/patches/{id}`: one post with its summary.
 //! - `POST /api/v1/patches/run?limit=N`: fetch the latest posts and process new or changed ones.
 //! - `GET /api/v1/patches/runs?limit=N`: recent scheduled and manual runs, newest first.
+//! - `GET /api/v1/patches/lines?q=&post_id=&direction=&area=&since=&limit=N`: change lines from
+//!   every stored post, newest post first, for questions like "when was Comet buffed?".
 //!
 //! [`scheduler`] runs the pipeline once every 6 hours.
 
@@ -113,6 +115,7 @@ pub fn router(state: AppState, token: ApiToken) -> Router {
         .route("/patches", get(list_patches))
         .route("/patches/run", post(run_patches))
         .route("/patches/runs", get(list_runs))
+        .route("/patches/lines", get(search_lines))
         .route("/patches/{id}", get(get_patch))
         .route_layer(middleware::from_fn_with_state(token, auth::require_token));
     Router::new()
@@ -193,7 +196,7 @@ async fn get_patch(State(state): State<AppState>, Path(id): Path<i64>) -> Respon
 
 async fn run_patches(State(state): State<AppState>, Query(query): Query<LimitQuery>) -> Response {
     let limit = query.limit.map(|l| {
-        u32::try_from(l.clamp(1, i64::from(poe_sources::patch_notes::MAX_LIMIT))).unwrap_or(1)
+        u32::try_from(l.clamp(1, i64::from(poe_sources::patch_notes::MAX_POSTS))).unwrap_or(1)
     });
     match state.patches.run(&state.pool, Trigger::Manual, limit).await {
         None => (
@@ -222,5 +225,74 @@ async fn list_runs(State(state): State<AppState>, Query(query): Query<LimitQuery
     match patches::list_runs(&state.pool, limit).await {
         Ok(runs) => Json(json!({ "runs": runs })).into_response(),
         Err(error) => internal_error("listing patch runs failed", &error),
+    }
+}
+
+const DEFAULT_LINE_LIMIT: i64 = 50;
+const MAX_LINE_LIMIT: i64 = 200;
+/// Longest accepted `q`, in characters.
+const MAX_QUERY_CHARS: usize = 200;
+
+#[derive(Deserialize)]
+struct LinesQuery {
+    q: Option<String>,
+    post_id: Option<i64>,
+    direction: Option<String>,
+    area: Option<String>,
+    since: Option<chrono::DateTime<chrono::Utc>>,
+    limit: Option<i64>,
+}
+
+fn bad_request(message: &str) -> Response {
+    (StatusCode::BAD_REQUEST, Json(json!({ "error": message }))).into_response()
+}
+
+/// A lowercase identifier such as `buff` or `passive_tree`, or `None` when empty.
+fn identifier(value: Option<String>, name: &str) -> Result<Option<String>, Response> {
+    let Some(value) = value
+        .map(|v| v.trim().to_lowercase())
+        .filter(|v| !v.is_empty())
+    else {
+        return Ok(None);
+    };
+    if value.len() > 32 || !value.chars().all(|c| c.is_ascii_lowercase() || c == '_') {
+        return Err(bad_request(&format!("{name} must be a lowercase name")));
+    }
+    Ok(Some(value))
+}
+
+async fn search_lines(State(state): State<AppState>, Query(query): Query<LinesQuery>) -> Response {
+    let text = query
+        .q
+        .map(|q| q.trim().to_owned())
+        .filter(|q| !q.is_empty());
+    if text
+        .as_ref()
+        .is_some_and(|q| q.chars().count() > MAX_QUERY_CHARS)
+    {
+        return bad_request("q is too long");
+    }
+    let direction = match identifier(query.direction, "direction") {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let area = match identifier(query.area, "area") {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let line_query = patches::LineQuery {
+        text,
+        post_id: query.post_id,
+        direction,
+        area,
+        since: query.since,
+        limit: query
+            .limit
+            .unwrap_or(DEFAULT_LINE_LIMIT)
+            .clamp(1, MAX_LINE_LIMIT),
+    };
+    match patches::search_lines(&state.pool, &line_query).await {
+        Ok(lines) => Json(json!({ "lines": lines })).into_response(),
+        Err(error) => internal_error("searching patch lines failed", &error),
     }
 }

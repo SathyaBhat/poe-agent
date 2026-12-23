@@ -9,12 +9,15 @@ use std::fmt::Write as _;
 
 use poe_core::patch::{ChangeKind, Direction, EntityKind, PatchChange};
 use poe_sources::patch_sections::{ParseReport, Section};
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 
 use crate::patch_extract::{Extraction, ExtractionReport};
 
 /// Where a change belongs in the summary, in display order.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Area {
     Skills,
@@ -126,7 +129,8 @@ impl Group {
     }
 }
 
-fn group_of(change: &PatchChange) -> Group {
+/// The group a change is listed under within its area.
+pub fn group_of(change: &PatchChange) -> Group {
     match (change.kind, change.direction) {
         (ChangeKind::Fixed, _) => Group::Fixes,
         (ChangeKind::Reworked, _) => Group::Reworks,
