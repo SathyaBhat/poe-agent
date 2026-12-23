@@ -7,6 +7,16 @@ share one version number, set in the workspace `Cargo.toml`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-23
+
+### Added
+
+- Server: an MCP endpoint at `/mcp` (streamable HTTP, no auth) exposes the patch data to any
+  MCP client. Tools: `get_status`, `list_patches`, `get_patch`, `list_patch_runs`,
+  `search_patch_lines` and `run_patches`. `run_patches` fetches the latest posts and calls
+  the model on new or changed ones. Keep the server on a network only you can reach, since
+  the endpoint has no token.
+
 ## [0.4.0] - 2026-12-23
 
 ### Added
@@ -85,7 +95,8 @@ First version.
 - Patch summaries counted a fix the extractor marked as a buff or nerf twice, so a hotfix
   could show "7 buffs" with none listed.
 
-[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/SathyaBhat/poe-agent/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/SathyaBhat/poe-agent/compare/v0.1.1...v0.2.0
