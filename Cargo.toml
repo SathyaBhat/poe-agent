@@ -22,6 +22,11 @@ tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread"] }
 tracing = "0.1.44"
 wiremock = "0.6.5"
 
+# No debug info for dependencies in dev builds, to keep the build folder small. The workspace's
+# own crates keep full debug info.
+[profile.dev.package."*"]
+debug = false
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
